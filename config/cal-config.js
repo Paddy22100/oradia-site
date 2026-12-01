@@ -90,8 +90,8 @@ const CAL_CONFIG = {
   // Configuration des redirections
   redirects: {
     success: 'confirmation-rendez-vous.html',
-    cancel: 'rendez-vous.html',
-    reschedule: 'rendez-vous.html'
+    cancel: 'guidance.html',
+    reschedule: 'guidance.html'
   },
 
   // Configuration des emails

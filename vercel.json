@@ -118,7 +118,7 @@
     { "src": "/a-propos",                       "dest": "/a-propos.html" },
     { "src": "/contact",                        "dest": "/contact.html" },
     { "src": "/synchronicite",                 "dest": "/synchronicite.html" },
-    { "src": "/rendez-vous",                    "dest": "/rendez-vous.html" },
+    { "src": "/rendez-vous(?:\\.html)?/?", "status": 308, "headers": { "Location": "/guidance" } },
     { "src": "/partenariats",                   "dest": "/partenariats.html" },
     { "src": "/livraison",                      "dest": "/livraison.html" },
     { "src": "/cgu",                            "dest": "/cgu.html" },

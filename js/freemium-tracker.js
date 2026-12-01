@@ -163,7 +163,7 @@ class FreemiumTracker {
                         <i class="fas fa-calendar text-3xl text-gold mb-3"></i>
                         <h4 class="font-cinzel text-xl font-bold text-gold mb-2">Consultation</h4>
                         <p class="text-sm text-light-gold/80 mb-4">Guidance personnalisée avec moi</p>
-                        <a href="rendez-vous.html" class="inline-block bg-gradient-to-r from-gold to-light-gold text-night-blue font-bold py-3 px-6 rounded-full hover:shadow-lg transition-all">
+                        <a href="/guidance" class="inline-block bg-gradient-to-r from-gold to-light-gold text-night-blue font-bold py-3 px-6 rounded-full hover:shadow-lg transition-all">
                             Réserver
                         </a>
                     </div>

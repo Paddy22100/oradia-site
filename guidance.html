@@ -184,10 +184,14 @@
   </div>
 
   <script>
+    // Suivi first-party du parcours de réservation (dashboard › Analytique › Conversion).
+    function trackGuidance(name) { try { if (window.oradiaTrackEvent) window.oradiaTrackEvent(name); } catch (_) {} }
     async function selectCalEvent(slug) {
+      trackGuidance('guidance_formule_clic');
       if (window.OradiaWithdrawalConsent) {
         const consented = await window.OradiaWithdrawalConsent.confirm({ label: 'Cette séance de guidance', kind: 'guidance' });
         if (!consented) return;
+        trackGuidance('guidance_consentement');
         window.__guidanceConsentAt = new Date().toISOString();
         window.OradiaWithdrawalConsent.log('guidance', '', { slug: slug, accepted_at: window.__guidanceConsentAt });
       }
@@ -242,7 +246,14 @@
 
     Cal("init", { origin: "https://cal.com" });
     // Une fois la réservation confirmée, on rattache l'acceptation à l'e-mail du client.
+    // Le calendrier s'est-il réellement affiché ? (distingue un bug d'affichage d'une absence de conversion)
+    Cal("on", { action: "linkReady", callback: function () { trackGuidance('guidance_calendrier_affiche'); } });
+    Cal("on", { action: "linkFailed", callback: function () { trackGuidance('guidance_calendrier_erreur'); } });
+    var guidanceBookingTracked = false;
+    function onGuidanceBooked() { if (!guidanceBookingTracked) { guidanceBookingTracked = true; trackGuidance('guidance_reservation'); } }
+    Cal("on", { action: "bookingSuccessfulV2", callback: onGuidanceBooked });
     Cal("on", { action: "bookingSuccessful", callback: function (e) {
+      onGuidanceBooked();
       try {
         var d = (e && e.detail && e.detail.data) || {};
         var b = d.booking || {};
