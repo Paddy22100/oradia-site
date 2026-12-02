@@ -6,6 +6,7 @@
 
 import { createClient } from '@supabase/supabase-js';
 import jwt from 'jsonwebtoken';
+import { classerRetour } from '../../lib/retours-classification.js';
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -205,7 +206,7 @@ async function handleSurvey(req, res) {
     return res.status(400).json({ success: false, message: 'Invalid JSON' });
   }
 
-  const { token, score, types, resonance, etat, temoignage } = body;
+  const { token, score, types, resonance, etat, temoignage, consent } = body;
 
   if (!token || !score) {
     return res.status(400).json({ success: false, message: 'token et score requis' });
@@ -233,11 +234,25 @@ async function handleSurvey(req, res) {
       resonance_tirage:      resonance || null,
       etat_interieur:        etat || null,
       temoignage:            temoignage || null,
+      consent_publication:   consent === true && !!(temoignage && String(temoignage).trim()),
     }, { onConflict: 'response_token' });
 
   if (insertErr) {
     console.error('[fenetre/survey] Supabase error:', insertErr);
     return res.status(500).json({ success: false, message: 'Erreur de stockage' });
+  }
+
+  // Classement du texte libre par IA (passé / futur / les deux...). Best-effort : un échec ne
+  // bloque jamais la réponse ; le dashboard permet de classer plus tard.
+  if (temoignage && String(temoignage).trim()) {
+    try {
+      const c = await classerRetour(temoignage);
+      if (c) {
+        await supabase.from('synchronicity_responses').update({
+          orientation_temporelle: c.orientation, tags: c.tags, classified_at: new Date().toISOString()
+        }).eq('response_token', token);
+      }
+    } catch (_) { /* non bloquant */ }
   }
 
   return res.status(200).json({ success: true });

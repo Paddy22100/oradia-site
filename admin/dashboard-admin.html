@@ -3368,10 +3368,29 @@
                 </div>
             </div>
 
-            <!-- Témoignages récents -->
+            <!-- Retours des participants -->
             <div class="bg-[rgba(5,20,40,0.5)] border border-gold/20 rounded-xl p-5">
-                <h4 class="text-gold text-sm font-semibold mb-4 uppercase tracking-wider">Témoignages récents</h4>
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                    <h4 class="text-gold text-sm font-semibold uppercase tracking-wider">Retours des participants</h4>
+                    <div class="flex flex-wrap items-center gap-2 text-xs">
+                        <select id="retoursSource" onchange="loadRetours(true)" class="bg-[rgba(5,20,40,0.8)] border border-gold/30 text-light-gold rounded-lg px-2 py-1.5">
+                            <option value="quantique">Tirages quantiques purs</option>
+                            <option value="all">Tous les tirages</option>
+                        </select>
+                        <select id="retoursOrient" onchange="loadRetours(true)" class="bg-[rgba(5,20,40,0.8)] border border-gold/30 text-light-gold rounded-lg px-2 py-1.5">
+                            <option value="">Toutes orientations</option>
+                            <option value="passe">Passé</option>
+                            <option value="futur">Futur</option>
+                            <option value="les_deux">Les deux</option>
+                            <option value="aucune">Aucune</option>
+                            <option value="incertain">Incertain</option>
+                            <option value="non_classe">Non classé</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="retoursSummary" class="mb-4"></div>
                 <div id="syncTemoignages" class="space-y-3">—</div>
+                <div class="text-center mt-4"><button id="retoursMore" onclick="loadRetours(false)" class="hidden text-xs text-gold border border-gold/30 rounded-lg px-4 py-2 hover:bg-gold/10 transition">Charger plus</button></div>
             </div>
         </section>
         </div><!-- /tab-synchronicity -->
@@ -3564,11 +3583,25 @@
                 </div>
             </div>
 
+            <!-- Passé ET futur ensemble -->
+            <div class="stat-card rounded-2xl p-6 mb-6" id="retro-joint-card">
+                <h4 class="text-gold font-semibold mb-1 flex items-center gap-2"><i class="fas fa-code-merge text-gold/60"></i> Passé ET futur ensemble</h4>
+                <p class="text-gold/50 text-xs mb-4">Les deux influences sont testées dans un seul modèle : l'effet de l'une est mesuré en tenant l'autre constante. Seuil corrigé pour deux tests simultanés.</p>
+                <div id="retro-joint-verdict" class="rounded-lg px-4 py-3 text-sm mb-4 border border-gold/20 text-light-gold/70">En attente de données.</div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center text-xs mb-3">
+                    <div class="bg-white/5 rounded-lg py-3"><div class="text-teal-300 font-bold text-lg" id="retro-joint-past-z">—</div><div class="text-gold/40">Passé (z)</div><div class="text-light-gold/70 mt-1">p = <span id="retro-joint-past-p">—</span></div></div>
+                    <div class="bg-white/5 rounded-lg py-3"><div class="text-purple-300 font-bold text-lg" id="retro-joint-future-z">—</div><div class="text-gold/40">Futur (z)</div><div class="text-light-gold/70 mt-1">p = <span id="retro-joint-future-p">—</span></div></div>
+                    <div class="bg-white/5 rounded-lg py-3"><div class="text-gold font-bold text-lg" id="retro-joint-lr">—</div><div class="text-gold/40">Test global (au moins un)</div><div class="text-light-gold/70 mt-1">p = <span id="retro-joint-lr-p">—</span></div></div>
+                </div>
+                <p class="text-gold/40 text-xs" id="retro-joint-note"></p>
+            </div>
+
             <!-- Comment lire -->
             <div class="stat-card rounded-2xl p-6 mb-6">
                 <h4 class="text-gold font-semibold mb-3 flex items-center gap-2"><i class="fas fa-circle-info text-gold/60"></i> Comment lire ces chiffres</h4>
                 <ul class="text-gold/70 text-sm leading-relaxed space-y-2 list-disc pl-5">
                     <li>Si passé et futur n'influencent PAS le présent, les deux taux tournent autour de <strong>50 %</strong> (pur hasard) : c'est l'attendu, et un résultat scientifique valable.</li>
+                    <li>Les deux jauges sont <strong>indépendantes</strong> : chacune est comparée au hasard séparément, elles ne se partagent pas un total de 100 %. Le passé et le futur peuvent donc s'écarter du hasard <strong>en même temps</strong> ; c'est ce que teste le bloc « Passé ET futur ensemble ».</li>
                     <li>Un écart franc et <strong>stable</strong> par rapport à 50 %, avec une <strong>p-value &lt; 0,05</strong>, serait le signal recherché — à <strong>confirmer par réplication</strong> avant toute conclusion.</li>
                     <li>Le <strong>z-score</strong> mesure l'ampleur de l'écart ; la <strong>p-value</strong>, la probabilité qu'il soit dû au hasard. Plus il y a de tirages, plus c'est fiable.</li>
                     <li>Tout est détaillé (pour un scientifique <em>et</em> un profane) dans le <strong>protocole PDF</strong> téléchargeable ci-dessus.</li>
@@ -3688,7 +3721,18 @@
                     </div>
                 </div>
                 <p class="text-gold/40 text-xs mb-3 italic">Analyse le trafic et les tunnels de conversion (tirage Tore, précommande) de la période sélectionnée, et cible la plus grosse fuite entre deux étapes avec des actions concrètes.</p>
-                <div id="analytics-ai-result" class="text-gold/80 text-sm leading-relaxed whitespace-pre-line hidden bg-white/5 border border-gold/10 rounded-xl p-4"></div>
+                <div id="analytics-ai-result" class="ai-md text-gold/80 text-sm leading-relaxed hidden bg-white/5 border border-gold/10 rounded-xl p-4"></div>
+                <style>
+                    .ai-md h1 { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.35rem; font-weight: 700; color: #d4af37; margin: 0 0 .8rem; }
+                    .ai-md h2 { font-size: 1.05rem; font-weight: 700; color: #f0c75e; margin: 1.3rem 0 .5rem; padding-bottom: .3rem; border-bottom: 1px solid rgba(212,175,55,.15); }
+                    .ai-md h3 { font-size: .95rem; font-weight: 700; color: #f5e7a1; margin: 1rem 0 .35rem; }
+                    .ai-md p { margin: .35rem 0; }
+                    .ai-md ul { list-style: disc; padding-left: 1.3rem; margin: .3rem 0 .6rem; }
+                    .ai-md ul ul { list-style: circle; margin: .15rem 0; }
+                    .ai-md li { margin: .2rem 0; }
+                    .ai-md strong { color: #f5e7a1; font-weight: 700; }
+                    .ai-md em { color: rgba(245,231,161,.75); }
+                </style>
             </div>
 
             <!-- ══ SOUS-ONGLET : TRAFIC ══ -->
@@ -3845,7 +3889,7 @@
                 </div>
                 <div id="nl-stats-analysis" class="hidden mt-5 border-t border-gold/15 pt-5">
                     <p class="text-gold/60 text-xs uppercase tracking-widest mb-3"><i class="fas fa-lightbulb mr-1"></i>Pistes d'amélioration (IA)</p>
-                    <div id="nl-stats-analysis-content" class="text-light-gold/80 text-sm leading-relaxed whitespace-pre-wrap"></div>
+                    <div id="nl-stats-analysis-content" class="ai-md text-light-gold/80 text-sm leading-relaxed"></div>
                 </div>
             </div>
 
@@ -14026,6 +14070,102 @@
             </div>`;
         }
 
+        // ── Retours des participants : liste complète, classement IA, lien avec les bits de l'étude ──
+        let retoursOffset = 0;
+        const RETOURS_PAGE = 15;
+        const ORIENT_LABELS = { passe: 'Passé', futur: 'Futur', les_deux: 'Les deux', aucune: 'Aucune', incertain: 'Incertain', non_classe: 'Non classé' };
+        const ORIENT_COLORS = { passe: '#5eead4', futur: '#c4b5fd', les_deux: '#fcd34d', aucune: '#9ca3af', incertain: '#9ca3af', non_classe: '#6b7280' };
+        const TAG_LABELS = { synchronicite_observee: 'Synchronicité observée', pas_de_synchronicite: 'Pas de synchronicité', resonance_analyse: 'Résonance avec l\'analyse', detachement_conscience: 'Détachement / conscience', reve_corps_emotion: 'Rêve, corps, émotion', remarque_protocole: 'Remarque sur le protocole' };
+
+        function renderRetoursSummary(st) {
+            const box = document.getElementById('retoursSummary');
+            if (!box) return;
+            if (!st || !st.total_source) { box.innerHTML = ''; return; }
+            const o = st.orientation;
+            const chips = Object.keys(ORIENT_LABELS).map(k => '<span style="font-size:11px;padding:3px 9px;border-radius:99px;border:1px solid ' + ORIENT_COLORS[k] + '66;color:' + ORIENT_COLORS[k] + ';background:' + ORIENT_COLORS[k] + '14;">' + ORIENT_LABELS[k] + ' : ' + (o[k] || 0) + '</span>').join(' ');
+            const tagChips = Object.entries(st.tags || {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => '<span style="font-size:11px;color:rgba(232,228,212,0.6);">' + (TAG_LABELS[k] || k) + ' (' + v + ')</span>').join(' · ');
+            const c = st.cross || {};
+            const crossRow = ['passe', 'futur', 'les_deux'].filter(k => c[k] && c[k].n > 0).map(k =>
+                ORIENT_LABELS[k] + ' : ' + c[k].n + ' session(s) reliée(s), bit du passé identique au présent ' + c[k].pastMatch + '/' + c[k].n + ', bit du futur identique ' + c[k].futureMatch + '/' + c[k].n).join(' &nbsp;|&nbsp; ');
+            box.innerHTML =
+                '<div class="flex flex-wrap gap-2 mb-2">' + chips + '</div>' +
+                (tagChips ? '<div class="text-xs mb-2">' + tagChips + '</div>' : '') +
+                '<div class="text-xs text-gold/50">' + st.total_source + ' retour(s) écrit(s)' + (st.consenting ? ' dont ' + st.consenting + ' avec accord de publication anonyme' : '') + '.</div>' +
+                (crossRow ? '<div class="text-xs text-light-gold/60 mt-2"><i class="fas fa-link mr-1 text-gold/50"></i>Croisement avec les bits (descriptif, trop peu de cas pour conclure) : ' + crossRow + '</div>' : '');
+        }
+
+        function renderRetourRow(r) {
+            const d = r.created_at ? new Date(r.created_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' }) : '';
+            const src = r.qrng_source === 'anu' || r.qrng_source === 'outshift'
+                ? '<span style="font-size:10px;padding:2px 7px;border-radius:99px;background:rgba(94,234,212,0.12);color:#5eead4;border:1px solid rgba(94,234,212,0.3);">' + r.qrng_source + '</span>'
+                : '<span style="font-size:10px;padding:2px 7px;border-radius:99px;background:rgba(156,163,175,0.15);color:#9ca3af;border:1px solid rgba(156,163,175,0.3);">' + (r.qrng_source || 'inconnue') + '</span>';
+            const ok = r.orientation_temporelle || 'non_classe';
+            const orient = '<span style="font-size:10px;padding:2px 8px;border-radius:99px;color:' + ORIENT_COLORS[ok] + ';border:1px solid ' + ORIENT_COLORS[ok] + '66;">' + ORIENT_LABELS[ok] + '</span>';
+            const tags = (r.tags || []).map(k => '<span style="font-size:10px;color:rgba(232,228,212,0.5);">#' + (TAG_LABELS[k] || k) + '</span>').join(' ');
+            let bits = '';
+            if (r.bits && r.bits.present != null) {
+                const m = (x) => (x != null && x === r.bits.present) ? ' style="color:#5eead4;font-weight:600;"' : '';
+                bits = '<span class="text-xs text-gold/50" title="' + (r.bits.link === 'session' ? 'Session de l\'étude reliée avec certitude' : 'Session de l\'étude estimée (même source, moins de 30 min avant)') + '">Bits : passé <b' + m(r.bits.past) + '>' + (r.bits.past ?? '–') + '</b> · présent <b>' + r.bits.present + '</b> · futur <b' + m(r.bits.future) + '>' + (r.bits.future ?? '–') + '</b>' + (r.bits.link === 'estime' ? ' (lien estimé)' : '') + '</span>';
+            }
+            const idq = escapeHtmlFront(r.id);
+            const btnClass = 'text-xs text-gold border border-gold/30 rounded-lg px-2.5 py-1 hover:bg-gold/10 transition';
+            const publish = r.consent_publication
+                ? (r.published_support_id ? '<span class="text-xs text-teal-300"><i class="fas fa-check mr-1"></i>Transmis à la modération</span>' : '<button class="' + btnClass + '" onclick="publishRetour(\'' + idq + '\')"><i class="fas fa-bullhorn mr-1"></i>Publier (accord donné)</button>')
+                : '<span class="text-xs text-gold/30">Pas d\'accord de publication</span>';
+            return '<div class="bg-[rgba(5,20,40,0.6)] border border-gold/15 rounded-xl p-4">' +
+                '<div class="flex flex-wrap items-center justify-between gap-2 mb-2"><span class="text-light-gold/40 text-xs">' + d + (r.duration_days ? ' · fenêtre ' + r.duration_days + ' j' : '') + '</span><span class="flex items-center gap-2">' + orient + src + '</span></div>' +
+                '<p class="text-light-gold/80 text-sm leading-relaxed italic">"' + escapeHtmlFront(r.temoignage) + '"</p>' +
+                (tags ? '<div class="mt-2">' + tags + '</div>' : '') +
+                '<div class="flex flex-wrap items-center justify-between gap-2 mt-3">' + (bits || '<span class="text-xs text-gold/30">Aucune session de l\'étude reliée</span>') +
+                '<span class="flex items-center gap-2"><button class="' + btnClass + '" onclick="classifyRetours(\'' + idq + '\')"><i class="fas fa-rotate mr-1"></i>' + (r.classified_at ? 'Reclasser' : 'Classer') + '</button>' + publish + '</span></div>' +
+                '</div>';
+        }
+
+        async function loadRetours(reset) {
+            const list = document.getElementById('syncTemoignages');
+            if (!list) return;
+            if (reset) { retoursOffset = 0; list.innerHTML = '<p class="text-gold/40 text-sm"><i class="fas fa-spinner fa-spin mr-2"></i>Chargement…</p>'; }
+            const src = (document.getElementById('retoursSource') || {}).value || 'quantique';
+            const ori = (document.getElementById('retoursOrient') || {}).value || '';
+            try {
+                const res = await adminFetch('/api/admin/data?section=retours-temoignages&limit=' + RETOURS_PAGE + '&offset=' + retoursOffset + '&source=' + encodeURIComponent(src) + '&orientation=' + encodeURIComponent(ori));
+                const json = await res.json();
+                if (!res.ok || json.success === false) throw new Error(json.error || 'Erreur');
+                if (reset) { renderRetoursSummary(json.stats); list.innerHTML = ''; }
+                if (reset && !json.data.length) list.innerHTML = '<p class="text-light-gold/30 text-sm italic">Aucun retour pour ce filtre.</p>';
+                list.insertAdjacentHTML('beforeend', json.data.map(renderRetourRow).join(''));
+                retoursOffset += json.data.length;
+                const more = document.getElementById('retoursMore');
+                if (more) more.classList.toggle('hidden', retoursOffset >= json.total);
+            } catch (e) {
+                list.innerHTML = '<p class="text-red-400/70 text-sm">' + escapeHtmlFront(e.message) + '</p>';
+            }
+        }
+
+        async function classifyRetours(id) {
+            try {
+                const res = await adminFetch('/api/admin/data?section=retours-classify', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(id ? { id } : {})
+                });
+                const json = await res.json();
+                if (!res.ok || json.success === false) { adminAlert(json.error || 'Erreur'); return; }
+                if (!id) adminAlert(json.done + ' retour(s) classé(s)' + (json.failed ? ', ' + json.failed + ' échec(s)' : '') + (json.remaining_hint ? '. Il en reste peut-être : relancez.' : '.'));
+                await loadRetours(true);
+            } catch (e) { adminAlert('Erreur : ' + e.message); }
+        }
+
+        async function publishRetour(id) {
+            try {
+                const res = await adminFetch('/api/admin/data?section=retours-publish', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id })
+                });
+                const json = await res.json();
+                if (!res.ok || json.success === false) { adminAlert(json.error || 'Erreur'); return; }
+                adminAlert('Témoignage transmis au circuit de modération (onglet Support). Il n\'est pas encore publié.');
+                await loadRetours(true);
+            } catch (e) { adminAlert('Erreur : ' + e.message); }
+        }
+
         // Résumé global : médiane en vedette (insensible aux calculs aberrants), moyenne à côté,
         // répartition par niveau et moyenne de chaque axe (le plus faible = où le texte s'écarte le plus du Yi King).
         function renderConcordanceSummary(stats) {
@@ -14820,7 +14960,8 @@
             }
             const steps = [
                 { label: 'Visites tore.html',        value: funnel.visites,            color: '#d4af37', icon: 'fa-eye' },
-                { label: 'Intentions saisies',        value: funnel.intentions_saisies, color: '#f0c75e', icon: 'fa-pen' },
+                { label: 'Intentions commencées (1re frappe ou exemple)', value: funnel.intentions_commencees ?? funnel.intentions_saisies, color: '#fbbf24', icon: 'fa-keyboard' },
+                { label: 'Intentions valides (question + genre)',        value: funnel.intentions_saisies, color: '#f0c75e', icon: 'fa-pen' },
                 { label: 'Tirages lancés',             value: funnel.tirages_lances,     color: '#a78bfa', icon: 'fa-play' },
                 { label: 'Analyses affichées',         value: funnel.analyses_affichees, color: '#60a5fa', icon: 'fa-sparkles' },
                 { label: 'Emails laissés',             value: funnel.emails_laisses,     color: '#5eead4', icon: 'fa-envelope' },
@@ -14832,7 +14973,10 @@
                 el.innerHTML = '<p class="text-gold/30 italic text-sm text-center py-4">Aucune visite sur tore.html pour cette période.</p>';
                 return;
             }
-            el.innerHTML = buildFunnelStepsHtml(steps);
+            el.innerHTML = buildFunnelStepsHtml(steps)
+                + (funnel.intentions_bloquees > 0
+                    ? `<p class="text-xs mt-2" style="color:#fca5a5"><i class="fas fa-hand mr-1"></i>${funnel.intentions_bloquees} visiteur(s) ont touché « Commencer le Tirage » avec une intention incomplète (aide affichée).</p>`
+                    : '');
         }
 
         function renderPrecommandeFunnel(funnel) {
@@ -15225,16 +15369,7 @@
                     if (src === 'fallback') return '<span title="Tirage avec fallback crypto — exclu des stats scientifiques" style="font-size:10px;padding:2px 7px;border-radius:99px;background:rgba(248,113,113,0.15);color:#f87171;border:1px solid rgba(248,113,113,0.35);">⚠ Fallback</span>';
                     return '<span title="Source inconnue (tirage antérieur à la migration)" style="font-size:10px;padding:2px 7px;border-radius:99px;background:rgba(156,163,175,0.15);color:#9ca3af;border:1px solid rgba(156,163,175,0.25);">? Inconnu</span>';
                 };
-                setEl('syncTemoignages', d.temoignages.length === 0
-                    ? '<p class="text-light-gold/30 text-sm italic">Aucun témoignage pour l\'instant.</p>'
-                    : d.temoignages.map(t => `
-                        <div class="bg-[rgba(5,20,40,0.6)] border border-gold/15 rounded-xl p-4">
-                            <div class="flex items-center justify-between mb-2">
-                                <span class="text-light-gold/30 text-xs">${new Date(t.created_at).toLocaleDateString('fr-FR', { day:'2-digit', month:'long', year:'numeric' })}</span>
-                                ${qrngBadge(t.qrng_source)}
-                            </div>
-                            <p class="text-light-gold/80 text-sm leading-relaxed italic">"${escapeHtmlFront(t.temoignage)}"</p>
-                        </div>`).join(''));
+                loadRetours(true);
 
             } catch (e) {
                 console.error('[Admin] loadSynchronicity error:', e);
@@ -15908,7 +16043,7 @@
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.error || 'Erreur');
                 nlRenderCampaignStats(data.campaigns || []);
-                if (content) content.textContent = data.analysis || 'Aucune analyse générée.';
+                if (content) content.innerHTML = renderAiMarkdown(data.analysis || 'Aucune analyse générée.');
                 if (zone) zone.classList.remove('hidden');
             } catch (e) {
                 if (content) content.textContent = 'Erreur : ' + e.message;
@@ -17009,6 +17144,41 @@
             }
         }
 
+        // Bloc « Passé ET futur ensemble » : modèle conjoint (lib/retro-stats.js : joint).
+        function renderRetroJoint(j) {
+            const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+            const fmtP = (p) => (p == null ? '—' : (p < 0.001 ? '<0.001' : p.toFixed(3)));
+            const box = document.getElementById('retro-joint-verdict');
+            if (!box) return;
+            if (!j || j.verdict === 'insufficient') {
+                box.textContent = 'Pas assez de tirages complets (passé, présent et futur) pour estimer le modèle : minimum 10' + (j && j.n != null ? ' (' + j.n + ' pour l\'instant).' : '.');
+                box.className = 'rounded-lg px-4 py-3 text-sm mb-4 border border-gold/20 text-light-gold/60';
+                ['retro-joint-past-z', 'retro-joint-future-z', 'retro-joint-lr'].forEach(id => set(id, '—'));
+                ['retro-joint-past-p', 'retro-joint-future-p', 'retro-joint-lr-p'].forEach(id => set(id, '—'));
+                set('retro-joint-note', '');
+                return;
+            }
+            set('retro-joint-past-z', j.past.z.toFixed(2));
+            set('retro-joint-future-z', j.future.z.toFixed(2));
+            set('retro-joint-lr', j.lr.chi2.toFixed(2));
+            set('retro-joint-past-p', fmtP(j.past.p));
+            set('retro-joint-future-p', fmtP(j.future.p));
+            set('retro-joint-lr-p', fmtP(j.lr.p));
+            const ac = (j.alpha_corrected * 100).toFixed(1).replace('.', ',');
+            const dir = (c) => c.coef > 0 ? 'le présent tend à ressembler à ce bit' : 'le présent tend à s\'opposer à ce bit';
+            const V = {
+                both: ['⚠ Passé ET futur significatifs ensemble (chacun p < ' + ac + ' %). C\'est le signal recherché : ' + 'passé : ' + dir(j.past) + ' ; futur : ' + dir(j.future) + '. À confirmer par réplication avant toute conclusion.', 'border-amber-400/40 text-amber-300 bg-amber-400/10'],
+                past_only: ['Seul le passé sort du hasard (p < ' + ac + ' %) ; le futur reste conforme au hasard.', 'border-teal-400/30 text-teal-300 bg-teal-400/5'],
+                future_only: ['Seul le futur sort du hasard (p < ' + ac + ' %) ; le passé reste conforme au hasard.', 'border-purple-400/30 text-purple-300 bg-purple-400/5'],
+                global_only: ['Un écart global apparaît (test global), mais ni le passé ni le futur ne passent seuls le seuil corrigé : à suivre avec plus de tirages.', 'border-gold/30 text-gold bg-gold/5'],
+                none: ['Conforme au hasard pour l\'instant : ni le passé, ni le futur, ni les deux ensemble ne dépassent le hasard.', 'border-teal-400/20 text-teal-300/80 bg-teal-400/5']
+            }[j.verdict];
+            box.textContent = V[0];
+            box.className = 'rounded-lg px-4 py-3 text-sm mb-4 border ' + V[1];
+            const corr = j.corr_past_future == null ? '' : ' Corrélation passé/futur : ' + j.corr_past_future.toFixed(3) + ' (doit rester proche de 0).';
+            set('retro-joint-note', j.n + ' tirages complets. Avec ce nombre, un écart de correspondance d\'environ ' + String(j.min_detectable_pct_points).replace('.', ',') + ' points est détectable à 80 % de puissance : en dessous, l\'absence de signal ne prouve rien.' + corr);
+        }
+
         async function loadExperiment() {
             const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
             const fmtPct = (r) => (r == null ? '—' : (r * 100).toFixed(1) + ' %');
@@ -17093,6 +17263,7 @@
                 };
                 renderArm(d.past, 'past');
                 renderArm(d.future, 'future');
+                renderRetroJoint(d.joint);
 
                 const note = document.getElementById('retro-prereg-note');
                 if (note) {
@@ -17264,7 +17435,8 @@
             P(d.hypotheses || 'H1 (passé vers présent) : taux de correspondance pré-tiré/présent different de 50 %. H2 (futur vers présent) : taux post-tiré/présent different de 50 %. H0 : les deux = 50 % (aucun effet).', { after: 2 });
             P('Métrique principale : taux de correspondance de bits, test binomial bilatéral comparé à la baseline marginale (le taux de correspondance attendu compte tenu de la proportion de 1 de chaque flux, neutralise tout biais d\'un flux).', {});
             P('Contrôle : comparaison à la baseline marginale et ré-appariement (permutation) des tirages entre eux. Aucune fausse lecture n\'est jamais donnée à un consultant : le contrôle est purement statistique, a posteriori.', {});
-            P('Validité : seuls les tirages 100 % quantiques (ANU ou Outshift) sont retenus ; tout tirage reposant sur le repli cryptographique est exclu. Règle d\'arrêt : objectif de N fixé à l\'avance (pas d\'arrêt opportuniste). Analyse bilatérale, seuil alpha = ' + (d.alpha ?? 0.05) + '.', { after: 3 });
+            P('Analyse conjointe (complément, partie 3ter) : régression logistique du bit du présent sur les bits du passé et du futur simultanément, seuil de Bonferroni (alpha / 2) et test global du rapport de vraisemblance ; décrite et chiffrée en direct plus bas.', { lh: 5, after: 1 });
+            P('Métrique principale : les tirages 100 % quantiques (ANU ou Outshift) sont retenus ; tout tirage reposant sur le repli cryptographique est exclu. Règle d\'arrêt : objectif de N fixé à l\'avance (pas d\'arrêt opportuniste). Analyse bilatérale, seuil alpha = ' + (d.alpha ?? 0.05) + '.', { after: 3 });
 
             // PARTIE 3 — RÉSULTATS EN DIRECT
             H('3. Résultats en direct');
@@ -17348,8 +17520,45 @@
             }
 
             // PARTIE 4 — HONNÊETÉ
+            // PARTIE 3ter — ANALYSE CONJOINTE PASSÉ ET FUTUR (voir lib/retro-stats.js : joint).
+            // Chiffres recalculés côté serveur à chaque export (d = /experiment-stats frais).
+            H('3ter. Analyse conjointe : passé ET futur ensemble (complément)');
+            P('En clair — Les deux tests ci-dessus sont indépendants : chacun compare un bit (passé, futur) au présent, séparément. Ils ne se partagent pas un total de 100 % : le passé et le futur peuvent s\'écarter du hasard en même temps, ou aucun des deux. Pour savoir si les DEUX comptent à la fois, il faut les mettre dans un seul modèle, où l\'effet de l\'un est mesuré en tenant l\'autre constant. C\'est l\'objet de cette partie.', { after: 2 });
+            P('Méthode — Régression logistique : bit du présent (0/1) expliqué par le bit du passé et le bit du futur, codés -1/+1 (modèle : logit P(présent = 1) = b0 + b1 x passé + b2 x futur). Un coefficient positif signifie que le présent tend à ressembler au bit en question ; un coefficient négatif, qu\'il tend à s\'y opposer ; zéro, aucun lien. Chaque coefficient est testé par un test de Wald (z) ; un test du rapport de vraisemblance à 2 degrés de liberté teste « au moins un des deux ». Estimation par moindres carrés repondérés itératifs (IRLS), sans prior ni ajustement.', { after: 2 });
+            P('Seuil — Deux tests simultanés : correction de Bonferroni, chaque coefficient est jugé au seuil alpha / 2 (soit 2,5 % pour alpha = 5 %), de sorte que la probabilité d\'au moins un faux positif reste de l\'ordre de alpha. L\'hypothèse « passé ET futur » n\'est retenue que si LES DEUX coefficients passent ce seuil corrigé.', { after: 2 });
+            P('Statut — Cette analyse a été ajoutée après le début de la collecte et ne modifie en rien les hypothèses pré-enregistrées H1 et H2 (partie 2). Elle est donc complémentaire : tout résultat positif doit être répliqué sur des données postérieures avant d\'être présenté comme une preuve.', { after: 2 });
+            P('Hypothèse d\'indépendance — Les nombres du passé (réserve scellée) et du futur (tirés après l\'intention) sont générés séparément ; leur corrélation observée est rapportée ci-dessous et doit rester proche de 0. Une valeur éloignée de 0 signalerait un défaut de conception et rendrait les coefficients difficiles à interpréter.', { after: 3 });
+            P('Résultats en direct :', { style: 'bold', after: 1 });
+            const jn = d.joint;
+            if (!jn || jn.verdict === 'insufficient') {
+                P('Pas assez de tirages complets (passé, présent et futur renseignés) pour estimer le modèle : minimum 10' + (jn && jn.n != null ? ', ' + jn.n + ' à ce jour.' : '.'), { size: 9, color: MUTE, after: 3 });
+            } else {
+                const fp = (p) => (p < 0.001 ? '<0.001' : p.toFixed(3));
+                const orLine = (label, c) => {
+                    const or = Math.exp(2 * c.coef), lo = Math.exp(2 * (c.coef - 1.96 * c.se)), hi = Math.exp(2 * (c.coef + 1.96 * c.se));
+                    return label + ' : coefficient ' + c.coef.toFixed(3) + ' (erreur-type ' + c.se.toFixed(3) + '), z = ' + c.z.toFixed(2) + ', p = ' + fp(c.p) + ' ; rapport de cotes ' + or.toFixed(2) + ' (IC 95 % ' + lo.toFixed(2) + ' à ' + hi.toFixed(2) + ').';
+                };
+                P(jn.n + ' tirages complets (passé, présent, futur).', { size: 9, color: MUTE, after: 1 });
+                P(orLine('Passé', jn.past), { size: 9, lh: 4.4, after: 1 });
+                P(orLine('Futur', jn.future), { size: 9, lh: 4.4, after: 1 });
+                P('Test global (au moins un des deux) : khi-deux = ' + jn.lr.chi2.toFixed(2) + ' (2 ddl), p = ' + fp(jn.lr.p) + '.', { size: 9, lh: 4.4, after: 1 });
+                P('Seuil corrigé par coefficient : ' + (jn.alpha_corrected * 100).toFixed(1).replace('.', ',') + ' % (alpha = ' + (jn.alpha * 100).toFixed(0) + ' %, Bonferroni sur 2 tests).', { size: 9, lh: 4.4, after: 1 });
+                P('Corrélation passé/futur : ' + (jn.corr_past_future == null ? 'non calculable' : jn.corr_past_future.toFixed(3)) + ' (attendu : proche de 0).', { size: 9, lh: 4.4, after: 1 });
+                P('Puissance : avec ' + jn.n + ' tirages, un écart de correspondance d\'environ ' + String(jn.min_detectable_pct_points).replace('.', ',') + ' points de pourcentage est détectable à 80 % de puissance ; en dessous, l\'absence de signal ne prouve pas l\'absence d\'effet.', { size: 9, lh: 4.4, after: 2 });
+                const VERD = {
+                    both: 'Conclusion : le passé ET le futur dépassent le hasard ensemble (chacun sous le seuil corrigé). C\'est le signal recherché ; à confirmer par réplication avant toute conclusion.',
+                    past_only: 'Conclusion : seul le passé dépasse le hasard (seuil corrigé) ; le futur reste conforme au hasard. L\'hypothèse « passé ET futur » n\'est pas soutenue pour l\'instant.',
+                    future_only: 'Conclusion : seul le futur dépasse le hasard (seuil corrigé) ; le passé reste conforme au hasard. L\'hypothèse « passé ET futur » n\'est pas soutenue pour l\'instant.',
+                    global_only: 'Conclusion : un écart global apparaît (test global) mais aucun des deux coefficients ne passe seul le seuil corrigé : à suivre avec davantage de tirages.',
+                    none: 'Conclusion : conforme au hasard pour l\'instant : ni le passé, ni le futur, ni les deux ensemble ne dépassent le hasard.'
+                };
+                P(VERD[jn.verdict] || '', { style: 'bold', size: 9.5, after: 3 });
+            }
+            P('Lecture des résultats possibles : (1) aucun des deux significatif = conforme à l\'hypothèse nulle ; (2) un seul significatif = effet d\'un seul sens temporel, qui ne soutient pas « passé ET futur » ; (3) les deux significatifs au seuil corrigé = signal conjoint, à répliquer ; (4) test global seul significatif = indice à suivre, non concluant.', { size: 9, lh: 4.4, after: 4 });
+
             H('4. Limites et honnêteté scientifique');
             P('Ce domaine (rétrocausalité, psychokinèse rétroactive) est très contesté et son historique de réplication est mauvais (ex. Bem, 2011, non répliqué). Le résultat le plus probable est nul — et c\'est un résultat valable. Un écart, même significatif, ne « prouverait » rien à lui seul : seule une réplication indépendante, sur un protocole pré-enregistré comme celui-ci, aurait une valeur probante. Sous la physique standard, les trois bits sont indépendants et se correspondent à 50 %, quel que soit l\'ordre temporel. Ce document et ses chiffres sont générés automatiquement et sans sélection : ils reflètent l\'état réel de l\'étude à la date indiquée.', {});
+            P('Analyse conjointe (partie 3ter) : troisième famille de tests, ajoutée après le début de la collecte. Le modèle logistique suppose des effets additifs et symétriques (aucune interaction passé x futur n\'est testée) et la correction de Bonferroni ne porte que sur ses deux coefficients, pas sur la multiplication des analyses (H1, H2, 3bis, 3ter) : un résultat isolé, même significatif, reste un indice à répliquer.', { lh: 5, after: 2 });
             P('Les pistes exploratoires de la partie 3bis ajoutent un risque supplémentaire de comparaisons multiples (plus on teste de sous-groupes, plus la chance d\'en trouver un "significatif" par pur hasard augmente) : un écart isolé dans l\'un de ces sous-groupes pèse donc moins qu\'un écart sur H1/H2, et ne justifie à lui seul aucun changement de protocole.', { after: 4 });
 
             P(`© Oradia — Rudy Boucheron, ${new Date().getFullYear()}. Protocole et méthodologie originaux.`, { size: 8, style: 'italic', color: [150, 150, 160], after: 0 });
@@ -17684,6 +17893,35 @@
             }
         }
 
+        // Rendu Markdown minimal et sûr (texte échappé d'abord) pour les analyses IA :
+        // titres #/##/###, puces « - » (2 niveaux), **gras**, *italique* ; lignes « --- » ignorées.
+        function renderAiMarkdown(md) {
+            const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+            const inline = s => esc(s)
+                .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+                .replace(/(^|[^*])\*(?!\s)(.+?)\*(?!\*)/g, '$1<em>$2</em>');
+            let html = '', depth = 0;
+            const closeLists = (to) => { while (depth > to) { html += '</ul>'; depth--; } };
+            for (const raw of String(md || '').split('\n')) {
+                const line = raw.replace(/\s+$/, '');
+                if (!line.trim() || /^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { closeLists(0); continue; }
+                const h = line.match(/^(#{1,3})\s+(.*)$/);
+                if (h) { closeLists(0); html += `<h${h[1].length}>${inline(h[2])}</h${h[1].length}>`; continue; }
+                const li = line.match(/^(\s*)[-*•]\s+(.*)$/);
+                if (li) {
+                    const level = li[1].length >= 2 ? 2 : 1;
+                    while (depth < level) { html += '<ul>'; depth++; }
+                    closeLists(level);
+                    html += `<li>${inline(li[2])}</li>`;
+                    continue;
+                }
+                closeLists(0);
+                html += `<p>${inline(line)}</p>`;
+            }
+            closeLists(0);
+            return html;
+        }
+
         async function analyzeTrafficWithAI() {
             const btn = document.getElementById('btn-ai-traffic');
             const copyBtn = document.getElementById('btn-copy-analysis');
@@ -17696,7 +17934,7 @@
                 const res = await adminFetch(`/api/admin/analytics?range=${range}`, { method: 'POST' });
                 const data = await res.json();
                 if (!res.ok || !data.success) throw new Error(data.error || 'Erreur inconnue');
-                if (result) result.textContent = data.analysis;
+                if (result) { result.dataset.raw = data.analysis || ''; result.innerHTML = renderAiMarkdown(data.analysis); }
                 // Le bouton Copier n'apparaît qu'une fois une analyse disponible
                 if (copyBtn && data.analysis) { copyBtn.classList.remove('hidden'); copyBtn.classList.add('flex'); }
             } catch(e) {
@@ -17709,7 +17947,7 @@
         async function copyAnalysis() {
             const btn = document.getElementById('btn-copy-analysis');
             const result = document.getElementById('analytics-ai-result');
-            const text = result?.textContent?.trim();
+            const text = (result?.dataset?.raw || result?.textContent || '').trim();
             if (!text) return;
             const done = (ok) => {
                 if (!btn) return;

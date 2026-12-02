@@ -355,6 +355,10 @@
   .tore-check .chk-ico.fa-circle { font-size: 9px; }
   .tore-check.is-ok { color: rgba(147,214,164,0.95); }
   .tore-check.is-ko { color: rgba(252,165,165,0.9); }
+  #tore-submit-btn[data-ready="false"] { opacity: 0.45; }
+  #tore-submit-btn[data-ready="false"]:hover { transform: none; box-shadow: none; }
+  .tore-attention { animation: toreAttention 0.9s ease 2; border-radius: 9999px; }
+  @keyframes toreAttention { 0%,100% { box-shadow: 0 0 0 0 rgba(212,175,55,0); } 50% { box-shadow: 0 0 0 6px rgba(212,175,55,0.35); } }
 
   /* Mode immersif : cacher footer, autres sections et le bouton scroll-top */
   body.hide-immersive-tore > footer,
@@ -2974,7 +2978,7 @@ body:has(#tore-extra-overlay) #tore-beam-svg {
   <div class="relative z-10 container mx-auto max-w-6xl px-4 sm:px-6 lg:px-8" style="min-height:100vh;min-height:100svh;display:flex;flex-direction:column;">
 
     <!-- FORMULAIRE D'INTENTION -->
-    <form id="tore-form" class="flex flex-col items-center justify-center" style="flex:1;padding:clamp(12px,2vh,28px) 0 clamp(8px,1.5vh,24px);gap:clamp(10px,2vh,24px);">
+    <form id="tore-form" novalidate class="flex flex-col items-center justify-center" style="flex:1;padding:clamp(12px,2vh,28px) 0 clamp(8px,1.5vh,24px);gap:clamp(10px,2vh,24px);">
 
       <!-- Titre principal unique -->
       <div class="text-center" style="margin-bottom:0;width:100%;max-width:42rem;">
@@ -3010,7 +3014,7 @@ body:has(#tore-extra-overlay) #tore-beam-svg {
                            placeholder:text-light-gold/30 placeholder:italic
                            resize-none"
                     style="background: rgba(10,25,47,0.7); border: 1px solid rgba(212,175,55,0.35); backdrop-filter: blur(12px); min-height: clamp(92px,16vh,140px); padding: clamp(8px,1.2vh,18px); font-size: clamp(13px,1.4vw,17px);"
-                    placeholder="Comment puis-je avancer sur mon chemin ? Quelle est la prochaine étape pour moi ?"
+                    placeholder="Ex. : Comment avancer sereinement dans ma situation actuelle ?"
                     required></textarea>
           <button type="button" id="tore-intention-mic" class="tore-mic-btn"
                   aria-label="Dicter votre intention à la voix" title="Dicter à la voix">
@@ -3022,7 +3026,7 @@ body:has(#tore-extra-overlay) #tore-beam-svg {
              manque pour activer le bouton (réduit l'abandon face au bouton grisé). -->
         <div id="tore-intention-checklist" class="tore-checklist" aria-live="polite">
           <span class="tore-check" id="chk-open"><i class="chk-ico fas fa-circle"></i>Une question ouverte (Comment, Pourquoi, Quelle…)</span>
-          <span class="tore-check" id="chk-q"><i class="chk-ico fas fa-circle"></i>Se termine par «&nbsp;?&nbsp;»</span>
+          <span class="tore-check" id="chk-gender"><i class="chk-ico fas fa-circle"></i>Vous êtes : homme ou femme</span>
           <span class="tore-check" id="chk-single"><i class="chk-ico fas fa-circle"></i>Une seule question</span>
         </div>
 
@@ -3059,7 +3063,7 @@ body:has(#tore-extra-overlay) #tore-beam-svg {
         <div class="text-center">
           <button id="tore-submit-btn"
                   type="submit"
-                  disabled
+                  data-ready="false"
                   class="btn-gold px-10 sm:px-14 py-4 text-base sm:text-lg rounded-full
                          transition-all duration-300 hover:scale-105 hover:shadow-[0_0_30px_rgba(212,175,55,0.4)]
                          touch-target
@@ -5550,6 +5554,7 @@ function closeToreExitModal(){
     btn.style.color = '#f0c75e';
     btn.style.background = 'rgba(212,175,55,0.12)';
     if (typeof updateSubmitBtn === 'function') updateSubmitBtn();
+    if (typeof showGenderHint === 'function') showGenderHint('');
   }
   window.selectGender = selectGender;
 
@@ -6885,8 +6890,10 @@ function showArrowForStep(stepIndex, isMatch) {
   }
 
   function isOpenQuestion(txt) {
-    const s = (txt || '').trim();
-    if (!s.endsWith('?')) return false;
+    // Le « ? » final n'est plus exigé : il est ajouté automatiquement à l'envoi
+    // (beaucoup d'oublis sur mobile bloquaient le bouton sans raison visible).
+    const s = (txt || '').trim().replace(/\?+$/, '').trim() + '?';
+    if (s.length < 2) return false;
 
     const lower = s.toLowerCase();
 
@@ -6981,7 +6988,7 @@ function showArrowForStep(stepIndex, isMatch) {
     const openForm = has && !isClosedQuestionStart(lower) && (OPEN_STARTERS.some(p => lower.startsWith(p)) || raw.split(/\s+/).length >= 3);
     const single = has && !multiple;
     setChk('chk-open',   !has ? 'pending' : (openForm ? 'ok' : 'ko'));
-    setChk('chk-q',      !has ? 'pending' : (endsQ ? 'ok' : 'ko'));
+    setChk('chk-gender', isGenderSelected() ? 'ok' : 'pending');
     setChk('chk-single', !has ? 'pending' : (single ? 'ok' : 'ko'));
   }
 
@@ -6991,7 +6998,7 @@ function showArrowForStep(stepIndex, isMatch) {
     if (!input || !btn) return;
     const multiple = hasMultipleQuestions(input.value);
     const valid = isOpenQuestion(input.value) && !multiple && isGenderSelected();
-    btn.disabled = !valid;
+    btn.dataset.ready = valid ? 'true' : 'false';
     updateChecklist(input.value, multiple);
     showIntentionHint(multiple
       ? 'Votre intention contient plusieurs questions. Le Tore répond à UNE question à la fois : choisissez celle qui compte le plus et reformulez.'
@@ -7004,11 +7011,61 @@ function showArrowForStep(stepIndex, isMatch) {
     }
   }
 
+  // ── Formulaire jamais bloqué en silence ──
+  // Le bouton reste cliquable : si l'intention est incomplète, un clic explique ce qui
+  // manque (au lieu d'un bouton grisé sans explication, principale fuite du tunnel).
+  function showGenderHint(msg) {
+    const box = el('tore-gender-buttons');
+    if (!box) return;
+    let hint = document.getElementById('tore-gender-hint');
+    if (!msg) { if (hint) hint.remove(); return; }
+    if (!hint) {
+      hint = document.createElement('p');
+      hint.id = 'tore-gender-hint';
+      hint.style.cssText = 'color:#fca5a5;font-size:0.8rem;margin-top:8px;line-height:1.5;text-align:center;';
+      box.insertAdjacentElement('afterend', hint);
+    }
+    hint.textContent = msg;
+  }
+  window.__toreIntentionReady = function () {
+    const v = el('tore-intention-input')?.value || '';
+    return isOpenQuestion(v) && !hasMultipleQuestions(v) && isGenderSelected();
+  };
+  window.__toreExplainMissing = function () {
+    const input = el('tore-intention-input');
+    const v = (input?.value || '').trim();
+    if (!window._trackedIntentionBloquee) {
+      window._trackedIntentionBloquee = true;
+      window.oradiaTrackEvent?.('intention_bloquee');
+    }
+    const multiple = hasMultipleQuestions(v);
+    if (!v || multiple || !isOpenQuestion(v)) {
+      if (!v) { setChk('chk-open', 'ko'); setChk('chk-single', 'ko'); }
+      showIntentionHint(!v ? "Écrivez votre question, ou touchez l'un des exemples ci-dessous." : multiple ? 'Votre intention contient plusieurs questions. Le Tore répond à UNE question à la fois : gardez celle qui compte le plus.' : 'Formulez une question ouverte, par exemple « Comment… ? » ou « Quelle… ? », ou touchez un exemple ci-dessous.');
+      input?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(() => input?.focus(), 350);
+      return;
+    }
+    setChk('chk-gender', 'ko');
+    showGenderHint('Dernière étape : indiquez si vous êtes un homme ou une femme, puis touchez « Commencer le Tirage ».');
+    const box = el('tore-gender-buttons');
+    if (box) {
+      box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      box.classList.remove('tore-attention'); void box.offsetWidth; box.classList.add('tore-attention');
+    }
+  };
+
   function setupIntentionValidation() {
     const input = el('tore-intention-input');
     if (!input) return;
     updateSubmitBtn();
     input.addEventListener('input', updateSubmitBtn);
+    input.addEventListener('input', () => {
+      if (input.value.trim() && !window._trackedIntentionCommencee) {
+        window._trackedIntentionCommencee = true;
+        window.oradiaTrackEvent?.('intention_commencee');
+      }
+    });
     input.addEventListener('keyup', updateSubmitBtn);
     input.addEventListener('paste', () => setTimeout(updateSubmitBtn, 0));
   }
@@ -7235,6 +7292,10 @@ function maybePromptToreReconnect() {
 
  form?.addEventListener('submit', async (e) => {
   e.preventDefault();
+  if (window.__toreIntentionReady && !window.__toreIntentionReady()) { window.__toreExplainMissing?.(); return; }
+  if (toreIntentionInput && !/\?\s*$/.test(toreIntentionInput.value)) {
+    toreIntentionInput.value = toreIntentionInput.value.trim().replace(/[.!…\s]+$/, '') + ' ?';
+  }
   // Empêcher le double-submit
   const submitBtn = el('tore-submit-btn');
   if (submitBtn && submitBtn.dataset.submitting === '1') return;

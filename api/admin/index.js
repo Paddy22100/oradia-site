@@ -1980,7 +1980,7 @@ async function handleData(req, res) {
     // ci-dessous, qui ne connaît que body.action — comme support-update/delete/
     // publish/reply n'envoient jamais ce champ, elles finissaient systématiquement
     // sur son "Action invalide" et n'atteignaient jamais leur vrai handler.
-    const SUPPORT_POST_SECTIONS = ['support-update', 'support-publish', 'support-reply', 'support-delete', 'support-add-manual', 'compose-email'];
+    const SUPPORT_POST_SECTIONS = ['support-update', 'support-publish', 'support-reply', 'support-delete', 'support-add-manual', 'compose-email', 'retours-classify', 'retours-publish'];
     const isSupportSectionPost = req.method === 'POST' && SUPPORT_POST_SECTIONS.includes(req.query?.section);
 
     // ── POST : actions sur abonnements ──
@@ -3757,6 +3757,143 @@ async function handleData(req, res) {
         throw tErr;
       }
       return res.status(200).json({ success: true, data: tirages || [] });
+    }
+
+    // ── Retours des participants (questionnaire de fin de fenêtre d'observation) ──
+    // Liste complète des textes libres, avec classement IA (passé / futur / les deux), lien
+    // vers la session de l'étude rétrocausalité (bits passé, présent, futur) et consentement.
+    if (section === 'retours-temoignages') {
+      const QUANT = ['anu', 'outshift'];
+      const limit = Math.min(parseInt(req.query?.limit, 10) || 20, 100);
+      const offset = Math.max(parseInt(req.query?.offset, 10) || 0, 0);
+      const fSource = req.query?.source === 'all' ? 'all' : 'quantique';
+      const fOrient = req.query?.orientation || '';
+      const { data: resp, error: rErr } = await supabase
+        .from('synchronicity_responses')
+        .select('id, created_at, observation_window_id, score_synchronicites, types_synchronicites, resonance_tirage, etat_interieur, temoignage, orientation_temporelle, tags, classified_at, consent_publication, published_support_id')
+        .not('temoignage', 'is', null)
+        .order('created_at', { ascending: false })
+        .limit(2000);
+      if (rErr) throw rErr;
+      const withText = (resp || []).filter(r => r.temoignage && r.temoignage.trim());
+
+      const winIds = [...new Set(withText.map(r => r.observation_window_id).filter(Boolean))];
+      const winMap = {};
+      if (winIds.length) {
+        const { data: wins } = await supabase.from('observation_windows')
+          .select('id, created_at, qrng_source, duration_days, session_id').in('id', winIds);
+        (wins || []).forEach(w => { winMap[w.id] = w; });
+      }
+
+      // Sessions de l'étude : lien exact (session_id) sinon estimé (même source, dans les 30 min avant la fenêtre).
+      const retroBySession = {};
+      let retroTimed = [];
+      const sessIds = [...new Set(Object.values(winMap).map(w => w.session_id).filter(Boolean))];
+      if (sessIds.length) {
+        const { data: rs } = await supabase.from('retro_sessions')
+          .select('session_id, created_at, present_bit, past_bit, future_bit, qrng_source').eq('status', 'complete').in('session_id', sessIds);
+        (rs || []).forEach(s => { (retroBySession[s.session_id] = retroBySession[s.session_id] || []).push(s); });
+      }
+      const winTimes = Object.values(winMap).map(w => new Date(w.created_at).getTime()).filter(Number.isFinite);
+      if (winTimes.length) {
+        const from = new Date(Math.min(...winTimes) - 30 * 60000).toISOString();
+        const { data: rt } = await supabase.from('retro_sessions')
+          .select('session_id, created_at, present_bit, past_bit, future_bit, qrng_source').eq('status', 'complete').gte('created_at', from).limit(5000);
+        retroTimed = rt || [];
+      }
+      const bitsFor = (w) => {
+        if (!w) return null;
+        const wt = new Date(w.created_at).getTime();
+        const exact = (retroBySession[w.session_id] || []).filter(s => new Date(s.created_at).getTime() <= wt + 60000)
+          .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0];
+        let s = exact, link = exact ? 'session' : null;
+        if (!s) {
+          s = retroTimed.filter(x => x.qrng_source === w.qrng_source && new Date(x.created_at).getTime() <= wt + 60000 && wt - new Date(x.created_at).getTime() <= 30 * 60000)
+            .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0];
+          if (s) link = 'estime';
+        }
+        if (!s) return null;
+        return { link, past: s.past_bit, present: s.present_bit, future: s.future_bit };
+      };
+
+      const rows = withText.map(r => {
+        const w = winMap[r.observation_window_id] || null;
+        return { ...r, qrng_source: w ? w.qrng_source : null, duration_days: w ? w.duration_days : null, bits: bitsFor(w) };
+      });
+
+      // Agrégats (sur tous les retours de la source choisie, avant filtre d'orientation)
+      const inSource = rows.filter(r => fSource === 'all' || QUANT.includes(r.qrng_source));
+      const orient = { passe: 0, futur: 0, les_deux: 0, aucune: 0, incertain: 0, non_classe: 0 };
+      const tagCounts = {};
+      const cross = { passe: { n: 0, pastMatch: 0, futureMatch: 0 }, futur: { n: 0, pastMatch: 0, futureMatch: 0 }, les_deux: { n: 0, pastMatch: 0, futureMatch: 0 } };
+      inSource.forEach(r => {
+        orient[r.orientation_temporelle || 'non_classe']++;
+        (r.tags || []).forEach(t => { tagCounts[t] = (tagCounts[t] || 0) + 1; });
+        const c = cross[r.orientation_temporelle];
+        if (c && r.bits && r.bits.present != null && r.bits.past != null && r.bits.future != null) {
+          c.n++;
+          if (r.bits.past === r.bits.present) c.pastMatch++;
+          if (r.bits.future === r.bits.present) c.futureMatch++;
+        }
+      });
+
+      let filtered = inSource;
+      if (fOrient === 'non_classe') filtered = filtered.filter(r => !r.orientation_temporelle);
+      else if (fOrient) filtered = filtered.filter(r => r.orientation_temporelle === fOrient);
+
+      return res.status(200).json({
+        success: true,
+        total: filtered.length,
+        offset, limit,
+        data: filtered.slice(offset, offset + limit),
+        stats: { total_source: inSource.length, orientation: orient, tags: tagCounts, cross, consenting: inSource.filter(r => r.consent_publication).length }
+      });
+    }
+
+    // Classer (ou reclasser) par IA un retour, ou tous les retours non classés (20 max par appel).
+    if (section === 'retours-classify') {
+      if (req.method !== 'POST') return res.status(405).json({ error: 'POST required' });
+      const body = await parseBody(req);
+      const { classerRetour } = require('../../lib/retours-classification.js');
+      let targets;
+      if (body.id) {
+        const { data } = await supabase.from('synchronicity_responses').select('id, temoignage').eq('id', body.id).maybeSingle();
+        targets = data ? [data] : [];
+      } else {
+        const { data } = await supabase.from('synchronicity_responses').select('id, temoignage')
+          .not('temoignage', 'is', null).is('classified_at', null).order('created_at', { ascending: false }).limit(20);
+        targets = (data || []).filter(t => t.temoignage && t.temoignage.trim());
+      }
+      let done = 0, failed = 0;
+      for (const t of targets) {
+        const c = await classerRetour(t.temoignage);
+        if (!c) { failed++; continue; }
+        const { error: uErr } = await supabase.from('synchronicity_responses')
+          .update({ orientation_temporelle: c.orientation, tags: c.tags, classified_at: new Date().toISOString() }).eq('id', t.id);
+        if (uErr) failed++; else done++;
+      }
+      return res.status(200).json({ success: true, done, failed, remaining_hint: !body.id && targets.length === 20 });
+    }
+
+    // Crée un témoignage (non publié, circuit de modération Support) à partir d'un retour
+    // dont l'auteur a coché le consentement de publication anonyme.
+    if (section === 'retours-publish') {
+      if (req.method !== 'POST') return res.status(405).json({ error: 'POST required' });
+      const body = await parseBody(req);
+      if (!body.id) return res.status(400).json({ error: 'id requis' });
+      const { data: r } = await supabase.from('synchronicity_responses')
+        .select('id, temoignage, consent_publication, published_support_id').eq('id', body.id).maybeSingle();
+      if (!r || !r.temoignage) return res.status(404).json({ error: 'Retour introuvable' });
+      if (!r.consent_publication) return res.status(403).json({ error: "L'auteur n'a pas accepté la publication." });
+      if (r.published_support_id) return res.status(409).json({ error: 'Déjà transmis au circuit de modération.' });
+      const { data: ins, error: iErr } = await supabase.from('support_messages').insert({
+        type: 'temoignage', email: null, name: null, publication: 'anonyme',
+        message: r.temoignage.trim(), status: 'read',
+        admin_note: "Issu du questionnaire de la fenêtre d'observation (consentement de publication anonyme donné)"
+      }).select('id').single();
+      if (iErr) throw iErr;
+      await supabase.from('synchronicity_responses').update({ published_support_id: ins.id }).eq('id', r.id);
+      return res.status(200).json({ success: true });
     }
 
     // ── Section concordance-tirages (dashboard, tab-etude : concordance Oracle ↔ Yi King) ──
@@ -9672,7 +9809,7 @@ Réponds en français, sans tiret long, format markdown compact.`
         const isApp = body.is_app === true;
         const utmSource = String(body.utm_source || '').slice(0, 100) || null;
         // Étape nommée du funnel de conversion (facultatif) — voir funnel_events.
-        const FUNNEL_EVENTS = ['intention_saisie', 'tirage_lance', 'analyse_affichee', 'email_laisse', 'precommande_offre_ajoutee', 'precommande_checkout_lance', 'parrainage_lien_utilise',
+        const FUNNEL_EVENTS = ['intention_commencee', 'intention_bloquee', 'intention_saisie','tirage_lance', 'analyse_affichee', 'email_laisse', 'precommande_offre_ajoutee', 'precommande_checkout_lance', 'parrainage_lien_utilise',
           'guidance_cta_clic', 'guidance_formule_clic', 'guidance_consentement', 'guidance_calendrier_affiche', 'guidance_calendrier_erreur', 'guidance_reservation'];
         const event = FUNNEL_EVENTS.includes(String(body.event || '')) ? body.event : null;
         if (!sessionId || (!pagePath && !event)) return res.status(204).end();
@@ -9849,7 +9986,7 @@ Réponds en français, sans tiret long, format markdown compact.`
       verifyAdminAuth(req);
       if (req.method !== 'GET') return res.status(405).end();
       const sb = createClient(process.env.SUPABASE_URL || 'https://nxzetkdozynyutlbhxdx.supabase.co', process.env.SUPABASE_SERVICE_ROLE_KEY);
-      const { arm, concurrencyLabels, resonanceLabels, statsByLabel } = require('../../lib/retro-stats.js');
+      const { arm, joint, concurrencyLabels, resonanceLabels, statsByLabel } = require('../../lib/retro-stats.js');
 
       try {
         const [sessRes, preRes, poolRes, poolOldestRes, poolNewestRes, lastCronRes, recentSessRes] = await Promise.all([
@@ -9945,6 +10082,8 @@ Réponds en français, sans tiret long, format markdown compact.`
           pool_available: poolRes.count || 0,
           past: arm(rows, 'past_bit'),
           future: arm(rows, 'future_bit'),
+          // Modèle conjoint passé + futur (voir lib/retro-stats.js)
+          joint: joint(rows, pre ? Number(pre.alpha) : 0.05),
           segments
         });
       } catch (e) {
@@ -10740,8 +10879,16 @@ Réponds en français, sans tiret long, format markdown compact.`
         // un clic sur une annonce Google Ads arrive avec referrer=google.com ou vide, donc
         // indiscernable du trafic organique Google dans "Provenance des visiteurs".
         const UTM_SOURCE_NAMES = { google_ads: 'Google Ads (payant)' };
-        const referrerCounts = {};
+        // Une provenance par VISITEUR (1re page vue de la session), pas par page vue :
+        // la source utm reste mémorisée toute la session, si bien que compter les pages
+        // vues gonflait Google Ads au-delà du nombre de visiteurs (« 107 % du trafic »).
+        const firstViewBySession = new Map();
         v.forEach(r => {
+          const cur = firstViewBySession.get(r.session_id);
+          if (!cur || String(r.created_at) < String(cur.created_at)) firstViewBySession.set(r.session_id, r);
+        });
+        const referrerCounts = {};
+        firstViewBySession.forEach(r => {
           let ref = 'Accès direct';
           if (r.utm_source) {
             ref = UTM_SOURCE_NAMES[r.utm_source] || (r.utm_source + ' (payant)');
@@ -10924,13 +11071,21 @@ Réponds en français, sans tiret long, format markdown compact.`
         const chain = (prevSet, curSet) => { const r = new Set(); for (const s of curSet) if (prevSet.has(s)) r.add(s); return r; };
 
         const visitSessions = new Set((toreViews || []).map(r => r.session_id));
+        // « Intention commencée » (1re frappe ou exemple touché, suivi depuis déc. 2026) :
+        // une intention valide implique qu'elle a été commencée, d'où l'union — garde le
+        // tunnel décroissant même sur des périodes antérieures à ce suivi.
+        const sCommencee = chain(visitSessions, new Set([...sessionsFor('intention_commencee'), ...sessionsFor('intention_saisie')]));
         const sIntention = chain(visitSessions, sessionsFor('intention_saisie'));
         const sTirage    = chain(sIntention,    sessionsFor('tirage_lance'));
         const sAnalyse   = chain(sTirage,       sessionsFor('analyse_affichee'));
         const sEmail     = chain(sAnalyse,      sessionsFor('email_laisse'));
         funnel = {
           visites:            visitSessions.size,
+          intentions_commencees: sCommencee.size,
           intentions_saisies: sIntention.size,
+          // Clics sur « Commencer le Tirage » avec une intention incomplète (question non
+          // valide ou genre non choisi) : mesure la friction du formulaire.
+          intentions_bloquees: chain(visitSessions, sessionsFor('intention_bloquee')).size,
           tirages_lances:     sTirage.size,
           analyses_affichees: sAnalyse.size,
           emails_laisses:     sEmail.size,
@@ -11024,15 +11179,51 @@ Réponds en français, sans tiret long, format markdown compact.`
         if (!process.env.ANTHROPIC_API_KEY) {
           return res.status(500).json({ error: 'ANTHROPIC_API_KEY non configurée' });
         }
+        // Taux de passage étape par étape calculés ici (l'IA se trompait en les
+        // recalculant) + plus grosse perte en nombre de visiteurs, par tunnel.
+        const describeFunnel = (name, steps) => {
+          const lines = [];
+          let worst = null;
+          for (let i = 1; i < steps.length; i++) {
+            const [prevLabel, prev] = steps[i - 1];
+            const [label, cur] = steps[i];
+            if (prev == null || cur == null) continue;
+            const pct = prev > 0 ? Math.round(cur / prev * 100) : null;
+            const lost = Math.max(prev - cur, 0);
+            lines.push(`  - ${prevLabel} → ${label} : ${cur}/${prev}${pct != null ? ` (${pct} %)` : ''}${prev < 30 ? ' — échantillon faible' : ''}`);
+            if (!worst || lost > worst.lost) worst = { lost, text: `${prevLabel} → ${label} (${lost} visiteurs perdus)` };
+          }
+          if (!lines.length) return `- ${name} : pas assez de données.`;
+          return `- ${name} :\n${lines.join('\n')}${worst && worst.lost > 0 ? `\n  - Plus grosse perte : ${worst.text}` : ''}`;
+        };
+        const funnelRatesText = [
+          funnel && describeFunnel('Tirage du Tore', [
+            ['visite tore.html', funnel.visites], ['intention commencée', funnel.intentions_commencees],
+            ['intention valide', funnel.intentions_saisies], ['tirage lancé', funnel.tirages_lances],
+            ['analyse affichée', funnel.analyses_affichees], ['email laissé', funnel.emails_laisses]
+          ]),
+          funnelPrecommande && describeFunnel('Précommande oracle', [
+            ['visite page précommande', funnelPrecommande.visites], ['offre ajoutée', funnelPrecommande.offres_ajoutees],
+            ['paiement lancé', funnelPrecommande.checkouts_lances]
+          ]),
+          funnelGuidance && describeFunnel('Guidance', [
+            ['visite /guidance', funnelGuidance.visites], ['formule cliquée', funnelGuidance.formules_cliquees],
+            ['conditions acceptées', funnelGuidance.consentements], ['calendrier affiché', funnelGuidance.calendriers_affiches]
+          ])
+        ].filter(Boolean).join('\n') || '- Indisponibles sur la période.';
+        const { recentChangelog } = require('../../lib/site-changelog.js');
+        const changelogText = recentChangelog(90).map(e => `- ${e.date} : ${e.change}`).join('\n') || '- Aucun changement notable consigné.';
         const prompt = `Tu es consultant en growth marketing pour Oradia, un site français d'oracle/guidance spirituelle (vente d'un oracle physique en précommande, abonnement "Tore" pour tirages en ligne à 8€/mois, guidances individuelles par visio, dons libres).
 
-Voici les statistiques de trafic réelles des ${days} derniers jours (comparées à la période précédente de même durée) :
+Période analysée : du ${new Date(since).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' })} au ${new Date(now).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' })} (${days} jour${days > 1 ? 's' : ''}).
+
+Voici les statistiques de trafic réelles de cette période (comparées à la période précédente de même durée) :
 - Pages vues : ${traffic.total_views} (${traffic.views_change_pct >= 0 ? '+' : ''}${traffic.views_change_pct}% vs période précédente)
 - Visiteurs uniques : ${traffic.unique_visitors} (${traffic.visitors_change_pct >= 0 ? '+' : ''}${traffic.visitors_change_pct}%)
 - Pages vues par visite : ${traffic.pages_per_visit != null ? traffic.pages_per_visit.toFixed(2) : 'N/A'}
 - Taux de rebond (visite d'une seule page) : ${traffic.bounce_rate != null ? traffic.bounce_rate.toFixed(0) + '%' : 'N/A'}
 - Pages les plus consultées : ${traffic.top_pages.map(p => `${p.path} (${p.count})`).join(', ') || 'aucune donnée'}
-- Provenance des visiteurs : ${traffic.top_referrers.map(r => `${r.referrer} (${r.count})`).join(', ') || 'aucune donnée'}
+- Provenance des visiteurs (nombre de visiteurs distincts par source, d'après leur 1re page) : ${traffic.top_referrers.map(r => `${r.referrer} (${r.count})`).join(', ') || 'aucune donnée'}
 - Pages d'entrée (1re page de la visite) : ${(traffic.landing_pages||[]).map(p => `${p.path} (${p.count})`).join(', ') || 'aucune donnée'}
 - Appareils : mobile ${traffic.devices?.mobile||0}, ordinateur ${traffic.devices?.ordinateur||0}, tablette ${traffic.devices?.tablette||0}
 - Nouveaux vs récurrents : ${traffic.new_visitors} nouveaux / ${traffic.returning_visitors} récurrents
@@ -11041,7 +11232,9 @@ Voici les statistiques de trafic réelles des ${days} derniers jours (comparées
 
 Tunnel de conversion du tirage en ligne (visiteurs distincts à chaque étape) :
 ${funnel ? `- Visites de la page de tirage (tore.html) : ${funnel.visites}
-- Intention saisie : ${funnel.intentions_saisies}
+- Intention commencée (1re frappe ou exemple touché ; suivi depuis le 2 décembre 2026) : ${funnel.intentions_commencees}
+- Intention valide (question ouverte + genre choisi) : ${funnel.intentions_saisies}
+- Clics sur « Commencer le Tirage » avec une intention incomplète (une aide s'affiche) : ${funnel.intentions_bloquees}
 - Tirage lancé : ${funnel.tirages_lances}
 - Analyse affichée : ${funnel.analyses_affichees}
 - Email laissé : ${funnel.emails_laisses}
@@ -11052,6 +11245,14 @@ ${funnelPrecommande ? `- Visites de la page précommande (precommande-oracle.htm
 - Offre ajoutée au panier : ${funnelPrecommande.offres_ajoutees}
 - Paiement lancé (passage au formulaire de livraison) : ${funnelPrecommande.checkouts_lances}
 - Précommandes payées sur la période : ${funnelPrecommande.precommandes_payees}` : '- Données de tunnel indisponibles sur la période.'}
+
+Tunnel de réservation des guidances individuelles (page /guidance, réservation via un calendrier Cal.com intégré) :
+${funnelGuidance ? `- Clics vers /guidance depuis les autres pages (« Prendre rendez-vous », menu…) : ${funnelGuidance.cta_clics}
+- Visites de /guidance : ${funnelGuidance.visites}
+- Clic sur une formule (30 min ou 1 h) : ${funnelGuidance.formules_cliquees}
+- Conditions acceptées : ${funnelGuidance.consentements}
+- Calendrier affiché : ${funnelGuidance.calendriers_affiches} (erreurs de chargement : ${funnelGuidance.calendriers_erreur})
+- Réservations confirmées : ${funnelGuidance.reservations_enregistrees == null ? funnelGuidance.reservations_suivies : funnelGuidance.reservations_enregistrees}` : '- Données indisponibles sur la période.'}
 
 Conversions réelles de la période :
 - Précommandes de l'oracle physique : ${conversions.precommandes == null ? 'N/A' : conversions.precommandes}
@@ -11069,6 +11270,20 @@ Santé technique (erreurs journalisées, pas forcément visibles par le visiteur
 - Erreurs JavaScript côté client (bugs réellement rencontrés dans le navigateur) : ${clientErrors}
 - Avertissements : ${warnings}
 
+Taux de passage calculés par le serveur (fiables — utilise-les tels quels, ne les recalcule pas) :
+${funnelRatesText}
+
+Fonctionnement réel du site (faits à respecter, ne fais aucune hypothèse contraire) :
+- Tirage du Tore : le visiteur écrit son intention (question ouverte) et indique s'il est un homme ou une femme, puis touche « Commencer le Tirage » ; il retourne 7 cartes et lance 6 fois une pièce ; l'analyse IA s'affiche ensuite sur tore-analysis.html. L'email n'est demandé qu'APRÈS l'analyse, jamais avant le tirage.
+- 2 tirages gratuits à vie par appareil, puis abonnement unique (5 € le 1er mois puis 8 €/mois, tirages illimités). Une partie des visiteurs de tore.html a déjà utilisé ses 2 tirages gratuits.
+- Les visiteurs sont anonymes : on ne peut écrire qu'aux inscrits newsletter, aux abonnés et aux personnes ayant laissé leur email après un tirage. Ne propose pas de « relancer les visiteurs récurrents » par email.
+- Le formulaire propose déjà des exemples de questions cliquables et une checklist de validation en temps réel ; le site a déjà un blog, une newsletter (Brevo), des campagnes Google Ads et un suivi de conversion interne.
+- Guidances individuelles en visio (30 min 30 €, 1 h 60 €), en français uniquement, réservées via Cal.com sur /guidance.
+- « Pages vues » ≠ « visiteurs » : un visiteur peut voir plusieurs fois la même page (retour arrière, rechargement, reprise d'un tirage). Ne compare jamais des pages vues à des visiteurs.
+
+Changements récents du site (pour juger un avant/après ; si un problème a déjà été traité, évalue son effet au lieu de le recommander à nouveau) :
+${changelogText}
+
 Analyse ces chiffres et donne-moi, en français, de façon concise et actionnable (utilise des puces, pas de blabla) :
 1. Ce qui va bien
 2. Ce qui est préoccupant ou à surveiller
@@ -11080,7 +11295,15 @@ Consignes d'interprétation importantes :
 - Ne confonds pas erreurs serveur et erreurs client : les erreurs serveur sont des incidents d'API (souvent invisibles pour le visiteur), les erreurs client sont des bugs JS vécus dans le navigateur (impact UX direct). Si les deux sont à 0 ou très faibles, ne dramatise pas une « catastrophe technique ».
 - Priorise les actions sur les leviers déjà en place plutôt que d'en réinventer : le site a déjà un blog (SEO de contenu), des CTA en page d'accueil, et un suivi de conversion first-party. Ne recommande pas d'« ajouter Google Analytics / Pixel Facebook » ni d'« écrire des articles » sans vérifier ce qui existe déjà.
 
-Sois honnête si les données sont trop limitées pour conclure quoi que ce soit de fiable — dans ce cas dis-le clairement plutôt que d'inventer des tendances. À ce volume de trafic, rappelle que le taux de rebond et le mix de canaux sont peu significatifs.`;
+Sois honnête si les données sont trop limitées pour conclure quoi que ce soit de fiable — dans ce cas dis-le clairement plutôt que d'inventer des tendances. À ce volume de trafic, rappelle que le taux de rebond et le mix de canaux sont peu significatifs.
+
+Format de la réponse :
+- Titre : « # Analyse Oradia — » suivi de la période réelle indiquée plus haut. N'écris JAMAIS de texte à compléter entre crochets ([date], [X]…).
+- Markdown simple uniquement : titres #, ##, ###, puces « - », **gras**. Pas de tableau, pas de ligne « --- ».
+- Reste concis (environ 450 mots maximum au total) pour que la réponse ne soit jamais coupée : au plus 5 puces par section, et pour chaque action 3 sous-puces maximum.
+- Un pourcentage de visiteurs ne peut pas dépasser 100 % : vérifie tes calculs.
+- Quand une étape compte moins de 30 visiteurs, signale que la conclusion est fragile.
+- Distingue clairement ce qui est mesuré (chiffres ci-dessus) de ce qui est une hypothèse (écris « hypothèse : »).`;
 
         const models = [process.env.ANTHROPIC_MODEL || 'claude-haiku-4-5', 'claude-3-5-haiku-20241022'];
         let lastErr;
@@ -11089,13 +11312,20 @@ Sois honnête si les données sont trop limitées pour conclure quoi que ce soit
             const aiRes = await fetch('https://api.anthropic.com/v1/messages', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
-              body: JSON.stringify({ model, max_tokens: 1200, messages: [{ role: 'user', content: prompt }] }),
-              signal: AbortSignal.timeout(30000)
+              // 1200 tokens coupaient la réponse en pleine action (« - ** » final) :
+              // marge relevée, la concision est demandée dans le prompt.
+              // Température basse : analyse factuelle et stable d'un clic à l'autre.
+              body: JSON.stringify({ model, max_tokens: 2500, temperature: 0.2, messages: [{ role: 'user', content: prompt }] }),
+              signal: AbortSignal.timeout(50000)
             });
             if (!aiRes.ok) { lastErr = await aiRes.text(); continue; }
             const data = await aiRes.json();
-            const content = (data.content || []).map(b => b.text || '').join('').trim();
+            let content = (data.content || []).map(b => b.text || '').join('').trim();
             if (!content) { lastErr = 'Réponse vide du modèle'; continue; }
+            if (data.stop_reason === 'max_tokens') {
+              // Retire la dernière ligne inachevée plutôt que d'afficher un « - ** » orphelin.
+              content = content.replace(/\n[^\n]*$/, '').trim() + '\n\n*(Analyse tronquée : relancez pour une version complète.)*';
+            }
             return res.status(200).json({ success: true, analysis: content });
           } catch (e) { lastErr = e.message; }
         }

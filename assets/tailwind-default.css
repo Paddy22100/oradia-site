@@ -2443,6 +2443,10 @@ video {
   border-color: rgb(192 132 252 / 0.2);
 }
 
+.border-purple-400\/30 {
+  border-color: rgb(192 132 252 / 0.3);
+}
+
 .border-purple-500\/20 {
   border-color: rgb(168 85 247 / 0.2);
 }
@@ -2906,6 +2910,10 @@ video {
   background-color: rgb(192 132 252 / var(--tw-bg-opacity, 1));
 }
 
+.bg-purple-400\/5 {
+  background-color: rgb(192 132 252 / 0.05);
+}
+
 .bg-purple-500\/10 {
   background-color: rgb(168 85 247 / 0.1);
 }
@@ -2983,6 +2991,10 @@ video {
 
 .bg-teal-400\/40 {
   background-color: rgb(45 212 191 / 0.4);
+}
+
+.bg-teal-400\/5 {
+  background-color: rgb(45 212 191 / 0.05);
 }
 
 .bg-teal-400\/50 {
