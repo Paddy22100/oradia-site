@@ -45,6 +45,10 @@ Il décrit l'architecture du projet, les règles à respecter, et les audits à 
   de classe Tailwind dans un HTML/JS : relancer `npm run build:css` et commiter les CSS.
   Classes construites dynamiquement (`'bg-' + x`) : non détectées, écrire la classe en entier.
 - Le tirage payant passe par Stripe, déclenche un webhook Supabase, puis envoie un email Brevo
+- **Journal des changements pour l'analyse IA** (`lib/site-changelog.js`) : après toute modification
+  visible du parcours (formulaire de tirage, CTA, prix, pages de vente, campagnes), ajouter une ligne
+  datée et factuelle. L'analyse IA d'Analytique s'en sert pour juger l'effet avant/après au lieu de
+  recommander à nouveau ce qui est déjà fait.
 - **Toujours merger sur `main` et pousser (déploiement Vercel) après chaque modification de code**,
   plutôt que de laisser un correctif sur une branche de travail non déployée. Avant de merger :
   fetch `origin/main`, merger `main` dans la branche de travail pour repérer d'éventuels conflits

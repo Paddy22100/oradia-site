@@ -14831,7 +14831,8 @@
             }
             const steps = [
                 { label: 'Visites tore.html',        value: funnel.visites,            color: '#d4af37', icon: 'fa-eye' },
-                { label: 'Intentions saisies',        value: funnel.intentions_saisies, color: '#f0c75e', icon: 'fa-pen' },
+                { label: 'Intentions commencées (1re frappe ou exemple)', value: funnel.intentions_commencees ?? funnel.intentions_saisies, color: '#fbbf24', icon: 'fa-keyboard' },
+                { label: 'Intentions valides (question + genre)',        value: funnel.intentions_saisies, color: '#f0c75e', icon: 'fa-pen' },
                 { label: 'Tirages lancés',             value: funnel.tirages_lances,     color: '#a78bfa', icon: 'fa-play' },
                 { label: 'Analyses affichées',         value: funnel.analyses_affichees, color: '#60a5fa', icon: 'fa-sparkles' },
                 { label: 'Emails laissés',             value: funnel.emails_laisses,     color: '#5eead4', icon: 'fa-envelope' },
@@ -14843,7 +14844,10 @@
                 el.innerHTML = '<p class="text-gold/30 italic text-sm text-center py-4">Aucune visite sur tore.html pour cette période.</p>';
                 return;
             }
-            el.innerHTML = buildFunnelStepsHtml(steps);
+            el.innerHTML = buildFunnelStepsHtml(steps)
+                + (funnel.intentions_bloquees > 0
+                    ? `<p class="text-xs mt-2" style="color:#fca5a5"><i class="fas fa-hand mr-1"></i>${funnel.intentions_bloquees} visiteur(s) ont touché « Commencer le Tirage » avec une intention incomplète (aide affichée).</p>`
+                    : '');
         }
 
         function renderPrecommandeFunnel(funnel) {

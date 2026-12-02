@@ -9672,7 +9672,7 @@ Réponds en français, sans tiret long, format markdown compact.`
         const isApp = body.is_app === true;
         const utmSource = String(body.utm_source || '').slice(0, 100) || null;
         // Étape nommée du funnel de conversion (facultatif) — voir funnel_events.
-        const FUNNEL_EVENTS = ['intention_saisie', 'tirage_lance', 'analyse_affichee', 'email_laisse', 'precommande_offre_ajoutee', 'precommande_checkout_lance', 'parrainage_lien_utilise',
+        const FUNNEL_EVENTS = ['intention_commencee', 'intention_bloquee', 'intention_saisie','tirage_lance', 'analyse_affichee', 'email_laisse', 'precommande_offre_ajoutee', 'precommande_checkout_lance', 'parrainage_lien_utilise',
           'guidance_cta_clic', 'guidance_formule_clic', 'guidance_consentement', 'guidance_calendrier_affiche', 'guidance_calendrier_erreur', 'guidance_reservation'];
         const event = FUNNEL_EVENTS.includes(String(body.event || '')) ? body.event : null;
         if (!sessionId || (!pagePath && !event)) return res.status(204).end();
@@ -10932,13 +10932,21 @@ Réponds en français, sans tiret long, format markdown compact.`
         const chain = (prevSet, curSet) => { const r = new Set(); for (const s of curSet) if (prevSet.has(s)) r.add(s); return r; };
 
         const visitSessions = new Set((toreViews || []).map(r => r.session_id));
+        // « Intention commencée » (1re frappe ou exemple touché, suivi depuis déc. 2026) :
+        // une intention valide implique qu'elle a été commencée, d'où l'union — garde le
+        // tunnel décroissant même sur des périodes antérieures à ce suivi.
+        const sCommencee = chain(visitSessions, new Set([...sessionsFor('intention_commencee'), ...sessionsFor('intention_saisie')]));
         const sIntention = chain(visitSessions, sessionsFor('intention_saisie'));
         const sTirage    = chain(sIntention,    sessionsFor('tirage_lance'));
         const sAnalyse   = chain(sTirage,       sessionsFor('analyse_affichee'));
         const sEmail     = chain(sAnalyse,      sessionsFor('email_laisse'));
         funnel = {
           visites:            visitSessions.size,
+          intentions_commencees: sCommencee.size,
           intentions_saisies: sIntention.size,
+          // Clics sur « Commencer le Tirage » avec une intention incomplète (question non
+          // valide ou genre non choisi) : mesure la friction du formulaire.
+          intentions_bloquees: chain(visitSessions, sessionsFor('intention_bloquee')).size,
           tirages_lances:     sTirage.size,
           analyses_affichees: sAnalyse.size,
           emails_laisses:     sEmail.size,
@@ -11032,6 +11040,40 @@ Réponds en français, sans tiret long, format markdown compact.`
         if (!process.env.ANTHROPIC_API_KEY) {
           return res.status(500).json({ error: 'ANTHROPIC_API_KEY non configurée' });
         }
+        // Taux de passage étape par étape calculés ici (l'IA se trompait en les
+        // recalculant) + plus grosse perte en nombre de visiteurs, par tunnel.
+        const describeFunnel = (name, steps) => {
+          const lines = [];
+          let worst = null;
+          for (let i = 1; i < steps.length; i++) {
+            const [prevLabel, prev] = steps[i - 1];
+            const [label, cur] = steps[i];
+            if (prev == null || cur == null) continue;
+            const pct = prev > 0 ? Math.round(cur / prev * 100) : null;
+            const lost = Math.max(prev - cur, 0);
+            lines.push(`  - ${prevLabel} → ${label} : ${cur}/${prev}${pct != null ? ` (${pct} %)` : ''}${prev < 30 ? ' — échantillon faible' : ''}`);
+            if (!worst || lost > worst.lost) worst = { lost, text: `${prevLabel} → ${label} (${lost} visiteurs perdus)` };
+          }
+          if (!lines.length) return `- ${name} : pas assez de données.`;
+          return `- ${name} :\n${lines.join('\n')}${worst && worst.lost > 0 ? `\n  - Plus grosse perte : ${worst.text}` : ''}`;
+        };
+        const funnelRatesText = [
+          funnel && describeFunnel('Tirage du Tore', [
+            ['visite tore.html', funnel.visites], ['intention commencée', funnel.intentions_commencees],
+            ['intention valide', funnel.intentions_saisies], ['tirage lancé', funnel.tirages_lances],
+            ['analyse affichée', funnel.analyses_affichees], ['email laissé', funnel.emails_laisses]
+          ]),
+          funnelPrecommande && describeFunnel('Précommande oracle', [
+            ['visite page précommande', funnelPrecommande.visites], ['offre ajoutée', funnelPrecommande.offres_ajoutees],
+            ['paiement lancé', funnelPrecommande.checkouts_lances]
+          ]),
+          funnelGuidance && describeFunnel('Guidance', [
+            ['visite /guidance', funnelGuidance.visites], ['formule cliquée', funnelGuidance.formules_cliquees],
+            ['conditions acceptées', funnelGuidance.consentements], ['calendrier affiché', funnelGuidance.calendriers_affiches]
+          ])
+        ].filter(Boolean).join('\n') || '- Indisponibles sur la période.';
+        const { recentChangelog } = require('../../lib/site-changelog.js');
+        const changelogText = recentChangelog(90).map(e => `- ${e.date} : ${e.change}`).join('\n') || '- Aucun changement notable consigné.';
         const prompt = `Tu es consultant en growth marketing pour Oradia, un site français d'oracle/guidance spirituelle (vente d'un oracle physique en précommande, abonnement "Tore" pour tirages en ligne à 8€/mois, guidances individuelles par visio, dons libres).
 
 Période analysée : du ${new Date(since).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' })} au ${new Date(now).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' })} (${days} jour${days > 1 ? 's' : ''}).
@@ -11051,7 +11093,9 @@ Voici les statistiques de trafic réelles de cette période (comparées à la p�
 
 Tunnel de conversion du tirage en ligne (visiteurs distincts à chaque étape) :
 ${funnel ? `- Visites de la page de tirage (tore.html) : ${funnel.visites}
-- Intention saisie : ${funnel.intentions_saisies}
+- Intention commencée (1re frappe ou exemple touché ; suivi depuis le 2 décembre 2026) : ${funnel.intentions_commencees}
+- Intention valide (question ouverte + genre choisi) : ${funnel.intentions_saisies}
+- Clics sur « Commencer le Tirage » avec une intention incomplète (une aide s'affiche) : ${funnel.intentions_bloquees}
 - Tirage lancé : ${funnel.tirages_lances}
 - Analyse affichée : ${funnel.analyses_affichees}
 - Email laissé : ${funnel.emails_laisses}
@@ -11087,6 +11131,20 @@ Santé technique (erreurs journalisées, pas forcément visibles par le visiteur
 - Erreurs JavaScript côté client (bugs réellement rencontrés dans le navigateur) : ${clientErrors}
 - Avertissements : ${warnings}
 
+Taux de passage calculés par le serveur (fiables — utilise-les tels quels, ne les recalcule pas) :
+${funnelRatesText}
+
+Fonctionnement réel du site (faits à respecter, ne fais aucune hypothèse contraire) :
+- Tirage du Tore : le visiteur écrit son intention (question ouverte) et indique s'il est un homme ou une femme, puis touche « Commencer le Tirage » ; il retourne 7 cartes et lance 6 fois une pièce ; l'analyse IA s'affiche ensuite sur tore-analysis.html. L'email n'est demandé qu'APRÈS l'analyse, jamais avant le tirage.
+- 2 tirages gratuits à vie par appareil, puis abonnement unique (5 € le 1er mois puis 8 €/mois, tirages illimités). Une partie des visiteurs de tore.html a déjà utilisé ses 2 tirages gratuits.
+- Les visiteurs sont anonymes : on ne peut écrire qu'aux inscrits newsletter, aux abonnés et aux personnes ayant laissé leur email après un tirage. Ne propose pas de « relancer les visiteurs récurrents » par email.
+- Le formulaire propose déjà des exemples de questions cliquables et une checklist de validation en temps réel ; le site a déjà un blog, une newsletter (Brevo), des campagnes Google Ads et un suivi de conversion interne.
+- Guidances individuelles en visio (30 min 30 €, 1 h 60 €), en français uniquement, réservées via Cal.com sur /guidance.
+- « Pages vues » ≠ « visiteurs » : un visiteur peut voir plusieurs fois la même page (retour arrière, rechargement, reprise d'un tirage). Ne compare jamais des pages vues à des visiteurs.
+
+Changements récents du site (pour juger un avant/après ; si un problème a déjà été traité, évalue son effet au lieu de le recommander à nouveau) :
+${changelogText}
+
 Analyse ces chiffres et donne-moi, en français, de façon concise et actionnable (utilise des puces, pas de blabla) :
 1. Ce qui va bien
 2. Ce qui est préoccupant ou à surveiller
@@ -11104,7 +11162,9 @@ Format de la réponse :
 - Titre : « # Analyse Oradia — » suivi de la période réelle indiquée plus haut. N'écris JAMAIS de texte à compléter entre crochets ([date], [X]…).
 - Markdown simple uniquement : titres #, ##, ###, puces « - », **gras**. Pas de tableau, pas de ligne « --- ».
 - Reste concis (environ 450 mots maximum au total) pour que la réponse ne soit jamais coupée : au plus 5 puces par section, et pour chaque action 3 sous-puces maximum.
-- Un pourcentage de visiteurs ne peut pas dépasser 100 % : vérifie tes calculs.`;
+- Un pourcentage de visiteurs ne peut pas dépasser 100 % : vérifie tes calculs.
+- Quand une étape compte moins de 30 visiteurs, signale que la conclusion est fragile.
+- Distingue clairement ce qui est mesuré (chiffres ci-dessus) de ce qui est une hypothèse (écris « hypothèse : »).`;
 
         const models = [process.env.ANTHROPIC_MODEL || 'claude-haiku-4-5', 'claude-3-5-haiku-20241022'];
         let lastErr;
@@ -11115,7 +11175,8 @@ Format de la réponse :
               headers: { 'Content-Type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
               // 1200 tokens coupaient la réponse en pleine action (« - ** » final) :
               // marge relevée, la concision est demandée dans le prompt.
-              body: JSON.stringify({ model, max_tokens: 2500, messages: [{ role: 'user', content: prompt }] }),
+              // Température basse : analyse factuelle et stable d'un clic à l'autre.
+              body: JSON.stringify({ model, max_tokens: 2500, temperature: 0.2, messages: [{ role: 'user', content: prompt }] }),
               signal: AbortSignal.timeout(50000)
             });
             if (!aiRes.ok) { lastErr = await aiRes.text(); continue; }
