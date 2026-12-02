@@ -10735,8 +10735,16 @@ Réponds en français, sans tiret long, format markdown compact.`
         // un clic sur une annonce Google Ads arrive avec referrer=google.com ou vide, donc
         // indiscernable du trafic organique Google dans "Provenance des visiteurs".
         const UTM_SOURCE_NAMES = { google_ads: 'Google Ads (payant)' };
-        const referrerCounts = {};
+        // Une provenance par VISITEUR (1re page vue de la session), pas par page vue :
+        // la source utm reste mémorisée toute la session, si bien que compter les pages
+        // vues gonflait Google Ads au-delà du nombre de visiteurs (« 107 % du trafic »).
+        const firstViewBySession = new Map();
         v.forEach(r => {
+          const cur = firstViewBySession.get(r.session_id);
+          if (!cur || String(r.created_at) < String(cur.created_at)) firstViewBySession.set(r.session_id, r);
+        });
+        const referrerCounts = {};
+        firstViewBySession.forEach(r => {
           let ref = 'Accès direct';
           if (r.utm_source) {
             ref = UTM_SOURCE_NAMES[r.utm_source] || (r.utm_source + ' (payant)');
@@ -11021,13 +11029,15 @@ Réponds en français, sans tiret long, format markdown compact.`
         }
         const prompt = `Tu es consultant en growth marketing pour Oradia, un site français d'oracle/guidance spirituelle (vente d'un oracle physique en précommande, abonnement "Tore" pour tirages en ligne à 8€/mois, guidances individuelles par visio, dons libres).
 
-Voici les statistiques de trafic réelles des ${days} derniers jours (comparées à la période précédente de même durée) :
+Période analysée : du ${new Date(since).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' })} au ${new Date(now).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' })} (${days} jour${days > 1 ? 's' : ''}).
+
+Voici les statistiques de trafic réelles de cette période (comparées à la période précédente de même durée) :
 - Pages vues : ${traffic.total_views} (${traffic.views_change_pct >= 0 ? '+' : ''}${traffic.views_change_pct}% vs période précédente)
 - Visiteurs uniques : ${traffic.unique_visitors} (${traffic.visitors_change_pct >= 0 ? '+' : ''}${traffic.visitors_change_pct}%)
 - Pages vues par visite : ${traffic.pages_per_visit != null ? traffic.pages_per_visit.toFixed(2) : 'N/A'}
 - Taux de rebond (visite d'une seule page) : ${traffic.bounce_rate != null ? traffic.bounce_rate.toFixed(0) + '%' : 'N/A'}
 - Pages les plus consultées : ${traffic.top_pages.map(p => `${p.path} (${p.count})`).join(', ') || 'aucune donnée'}
-- Provenance des visiteurs : ${traffic.top_referrers.map(r => `${r.referrer} (${r.count})`).join(', ') || 'aucune donnée'}
+- Provenance des visiteurs (nombre de visiteurs distincts par source, d'après leur 1re page) : ${traffic.top_referrers.map(r => `${r.referrer} (${r.count})`).join(', ') || 'aucune donnée'}
 - Pages d'entrée (1re page de la visite) : ${(traffic.landing_pages||[]).map(p => `${p.path} (${p.count})`).join(', ') || 'aucune donnée'}
 - Appareils : mobile ${traffic.devices?.mobile||0}, ordinateur ${traffic.devices?.ordinateur||0}, tablette ${traffic.devices?.tablette||0}
 - Nouveaux vs récurrents : ${traffic.new_visitors} nouveaux / ${traffic.returning_visitors} récurrents
@@ -11047,6 +11057,14 @@ ${funnelPrecommande ? `- Visites de la page précommande (precommande-oracle.htm
 - Offre ajoutée au panier : ${funnelPrecommande.offres_ajoutees}
 - Paiement lancé (passage au formulaire de livraison) : ${funnelPrecommande.checkouts_lances}
 - Précommandes payées sur la période : ${funnelPrecommande.precommandes_payees}` : '- Données de tunnel indisponibles sur la période.'}
+
+Tunnel de réservation des guidances individuelles (page /guidance, réservation via un calendrier Cal.com intégré) :
+${funnelGuidance ? `- Clics vers /guidance depuis les autres pages (« Prendre rendez-vous », menu…) : ${funnelGuidance.cta_clics}
+- Visites de /guidance : ${funnelGuidance.visites}
+- Clic sur une formule (30 min ou 1 h) : ${funnelGuidance.formules_cliquees}
+- Conditions acceptées : ${funnelGuidance.consentements}
+- Calendrier affiché : ${funnelGuidance.calendriers_affiches} (erreurs de chargement : ${funnelGuidance.calendriers_erreur})
+- Réservations confirmées : ${funnelGuidance.reservations_enregistrees == null ? funnelGuidance.reservations_suivies : funnelGuidance.reservations_enregistrees}` : '- Données indisponibles sur la période.'}
 
 Conversions réelles de la période :
 - Précommandes de l'oracle physique : ${conversions.precommandes == null ? 'N/A' : conversions.precommandes}
@@ -11075,7 +11093,13 @@ Consignes d'interprétation importantes :
 - Ne confonds pas erreurs serveur et erreurs client : les erreurs serveur sont des incidents d'API (souvent invisibles pour le visiteur), les erreurs client sont des bugs JS vécus dans le navigateur (impact UX direct). Si les deux sont à 0 ou très faibles, ne dramatise pas une « catastrophe technique ».
 - Priorise les actions sur les leviers déjà en place plutôt que d'en réinventer : le site a déjà un blog (SEO de contenu), des CTA en page d'accueil, et un suivi de conversion first-party. Ne recommande pas d'« ajouter Google Analytics / Pixel Facebook » ni d'« écrire des articles » sans vérifier ce qui existe déjà.
 
-Sois honnête si les données sont trop limitées pour conclure quoi que ce soit de fiable — dans ce cas dis-le clairement plutôt que d'inventer des tendances. À ce volume de trafic, rappelle que le taux de rebond et le mix de canaux sont peu significatifs.`;
+Sois honnête si les données sont trop limitées pour conclure quoi que ce soit de fiable — dans ce cas dis-le clairement plutôt que d'inventer des tendances. À ce volume de trafic, rappelle que le taux de rebond et le mix de canaux sont peu significatifs.
+
+Format de la réponse :
+- Titre : « # Analyse Oradia — » suivi de la période réelle indiquée plus haut. N'écris JAMAIS de texte à compléter entre crochets ([date], [X]…).
+- Markdown simple uniquement : titres #, ##, ###, puces « - », **gras**. Pas de tableau, pas de ligne « --- ».
+- Reste concis (environ 450 mots maximum au total) pour que la réponse ne soit jamais coupée : au plus 5 puces par section, et pour chaque action 3 sous-puces maximum.
+- Un pourcentage de visiteurs ne peut pas dépasser 100 % : vérifie tes calculs.`;
 
         const models = [process.env.ANTHROPIC_MODEL || 'claude-haiku-4-5', 'claude-3-5-haiku-20241022'];
         let lastErr;
@@ -11084,13 +11108,19 @@ Sois honnête si les données sont trop limitées pour conclure quoi que ce soit
             const aiRes = await fetch('https://api.anthropic.com/v1/messages', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
-              body: JSON.stringify({ model, max_tokens: 1200, messages: [{ role: 'user', content: prompt }] }),
-              signal: AbortSignal.timeout(30000)
+              // 1200 tokens coupaient la réponse en pleine action (« - ** » final) :
+              // marge relevée, la concision est demandée dans le prompt.
+              body: JSON.stringify({ model, max_tokens: 2500, messages: [{ role: 'user', content: prompt }] }),
+              signal: AbortSignal.timeout(50000)
             });
             if (!aiRes.ok) { lastErr = await aiRes.text(); continue; }
             const data = await aiRes.json();
-            const content = (data.content || []).map(b => b.text || '').join('').trim();
+            let content = (data.content || []).map(b => b.text || '').join('').trim();
             if (!content) { lastErr = 'Réponse vide du modèle'; continue; }
+            if (data.stop_reason === 'max_tokens') {
+              // Retire la dernière ligne inachevée plutôt que d'afficher un « - ** » orphelin.
+              content = content.replace(/\n[^\n]*$/, '').trim() + '\n\n*(Analyse tronquée : relancez pour une version complète.)*';
+            }
             return res.status(200).json({ success: true, analysis: content });
           } catch (e) { lastErr = e.message; }
         }
