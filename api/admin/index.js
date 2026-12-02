@@ -1980,7 +1980,7 @@ async function handleData(req, res) {
     // ci-dessous, qui ne connaît que body.action — comme support-update/delete/
     // publish/reply n'envoient jamais ce champ, elles finissaient systématiquement
     // sur son "Action invalide" et n'atteignaient jamais leur vrai handler.
-    const SUPPORT_POST_SECTIONS = ['support-update', 'support-publish', 'support-reply', 'support-delete', 'support-add-manual', 'compose-email'];
+    const SUPPORT_POST_SECTIONS = ['support-update', 'support-publish', 'support-reply', 'support-delete', 'support-add-manual', 'compose-email', 'retours-classify', 'retours-publish'];
     const isSupportSectionPost = req.method === 'POST' && SUPPORT_POST_SECTIONS.includes(req.query?.section);
 
     // ── POST : actions sur abonnements ──
@@ -3757,6 +3757,143 @@ async function handleData(req, res) {
         throw tErr;
       }
       return res.status(200).json({ success: true, data: tirages || [] });
+    }
+
+    // ── Retours des participants (questionnaire de fin de fenêtre d'observation) ──
+    // Liste complète des textes libres, avec classement IA (passé / futur / les deux), lien
+    // vers la session de l'étude rétrocausalité (bits passé, présent, futur) et consentement.
+    if (section === 'retours-temoignages') {
+      const QUANT = ['anu', 'outshift'];
+      const limit = Math.min(parseInt(req.query?.limit, 10) || 20, 100);
+      const offset = Math.max(parseInt(req.query?.offset, 10) || 0, 0);
+      const fSource = req.query?.source === 'all' ? 'all' : 'quantique';
+      const fOrient = req.query?.orientation || '';
+      const { data: resp, error: rErr } = await supabase
+        .from('synchronicity_responses')
+        .select('id, created_at, observation_window_id, score_synchronicites, types_synchronicites, resonance_tirage, etat_interieur, temoignage, orientation_temporelle, tags, classified_at, consent_publication, published_support_id')
+        .not('temoignage', 'is', null)
+        .order('created_at', { ascending: false })
+        .limit(2000);
+      if (rErr) throw rErr;
+      const withText = (resp || []).filter(r => r.temoignage && r.temoignage.trim());
+
+      const winIds = [...new Set(withText.map(r => r.observation_window_id).filter(Boolean))];
+      const winMap = {};
+      if (winIds.length) {
+        const { data: wins } = await supabase.from('observation_windows')
+          .select('id, created_at, qrng_source, duration_days, session_id').in('id', winIds);
+        (wins || []).forEach(w => { winMap[w.id] = w; });
+      }
+
+      // Sessions de l'étude : lien exact (session_id) sinon estimé (même source, dans les 30 min avant la fenêtre).
+      const retroBySession = {};
+      let retroTimed = [];
+      const sessIds = [...new Set(Object.values(winMap).map(w => w.session_id).filter(Boolean))];
+      if (sessIds.length) {
+        const { data: rs } = await supabase.from('retro_sessions')
+          .select('session_id, created_at, present_bit, past_bit, future_bit, qrng_source').eq('status', 'complete').in('session_id', sessIds);
+        (rs || []).forEach(s => { (retroBySession[s.session_id] = retroBySession[s.session_id] || []).push(s); });
+      }
+      const winTimes = Object.values(winMap).map(w => new Date(w.created_at).getTime()).filter(Number.isFinite);
+      if (winTimes.length) {
+        const from = new Date(Math.min(...winTimes) - 30 * 60000).toISOString();
+        const { data: rt } = await supabase.from('retro_sessions')
+          .select('session_id, created_at, present_bit, past_bit, future_bit, qrng_source').eq('status', 'complete').gte('created_at', from).limit(5000);
+        retroTimed = rt || [];
+      }
+      const bitsFor = (w) => {
+        if (!w) return null;
+        const wt = new Date(w.created_at).getTime();
+        const exact = (retroBySession[w.session_id] || []).filter(s => new Date(s.created_at).getTime() <= wt + 60000)
+          .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0];
+        let s = exact, link = exact ? 'session' : null;
+        if (!s) {
+          s = retroTimed.filter(x => x.qrng_source === w.qrng_source && new Date(x.created_at).getTime() <= wt + 60000 && wt - new Date(x.created_at).getTime() <= 30 * 60000)
+            .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0];
+          if (s) link = 'estime';
+        }
+        if (!s) return null;
+        return { link, past: s.past_bit, present: s.present_bit, future: s.future_bit };
+      };
+
+      const rows = withText.map(r => {
+        const w = winMap[r.observation_window_id] || null;
+        return { ...r, qrng_source: w ? w.qrng_source : null, duration_days: w ? w.duration_days : null, bits: bitsFor(w) };
+      });
+
+      // Agrégats (sur tous les retours de la source choisie, avant filtre d'orientation)
+      const inSource = rows.filter(r => fSource === 'all' || QUANT.includes(r.qrng_source));
+      const orient = { passe: 0, futur: 0, les_deux: 0, aucune: 0, incertain: 0, non_classe: 0 };
+      const tagCounts = {};
+      const cross = { passe: { n: 0, pastMatch: 0, futureMatch: 0 }, futur: { n: 0, pastMatch: 0, futureMatch: 0 }, les_deux: { n: 0, pastMatch: 0, futureMatch: 0 } };
+      inSource.forEach(r => {
+        orient[r.orientation_temporelle || 'non_classe']++;
+        (r.tags || []).forEach(t => { tagCounts[t] = (tagCounts[t] || 0) + 1; });
+        const c = cross[r.orientation_temporelle];
+        if (c && r.bits && r.bits.present != null && r.bits.past != null && r.bits.future != null) {
+          c.n++;
+          if (r.bits.past === r.bits.present) c.pastMatch++;
+          if (r.bits.future === r.bits.present) c.futureMatch++;
+        }
+      });
+
+      let filtered = inSource;
+      if (fOrient === 'non_classe') filtered = filtered.filter(r => !r.orientation_temporelle);
+      else if (fOrient) filtered = filtered.filter(r => r.orientation_temporelle === fOrient);
+
+      return res.status(200).json({
+        success: true,
+        total: filtered.length,
+        offset, limit,
+        data: filtered.slice(offset, offset + limit),
+        stats: { total_source: inSource.length, orientation: orient, tags: tagCounts, cross, consenting: inSource.filter(r => r.consent_publication).length }
+      });
+    }
+
+    // Classer (ou reclasser) par IA un retour, ou tous les retours non classés (20 max par appel).
+    if (section === 'retours-classify') {
+      if (req.method !== 'POST') return res.status(405).json({ error: 'POST required' });
+      const body = await parseBody(req);
+      const { classerRetour } = require('../../lib/retours-classification.js');
+      let targets;
+      if (body.id) {
+        const { data } = await supabase.from('synchronicity_responses').select('id, temoignage').eq('id', body.id).maybeSingle();
+        targets = data ? [data] : [];
+      } else {
+        const { data } = await supabase.from('synchronicity_responses').select('id, temoignage')
+          .not('temoignage', 'is', null).is('classified_at', null).order('created_at', { ascending: false }).limit(20);
+        targets = (data || []).filter(t => t.temoignage && t.temoignage.trim());
+      }
+      let done = 0, failed = 0;
+      for (const t of targets) {
+        const c = await classerRetour(t.temoignage);
+        if (!c) { failed++; continue; }
+        const { error: uErr } = await supabase.from('synchronicity_responses')
+          .update({ orientation_temporelle: c.orientation, tags: c.tags, classified_at: new Date().toISOString() }).eq('id', t.id);
+        if (uErr) failed++; else done++;
+      }
+      return res.status(200).json({ success: true, done, failed, remaining_hint: !body.id && targets.length === 20 });
+    }
+
+    // Crée un témoignage (non publié, circuit de modération Support) à partir d'un retour
+    // dont l'auteur a coché le consentement de publication anonyme.
+    if (section === 'retours-publish') {
+      if (req.method !== 'POST') return res.status(405).json({ error: 'POST required' });
+      const body = await parseBody(req);
+      if (!body.id) return res.status(400).json({ error: 'id requis' });
+      const { data: r } = await supabase.from('synchronicity_responses')
+        .select('id, temoignage, consent_publication, published_support_id').eq('id', body.id).maybeSingle();
+      if (!r || !r.temoignage) return res.status(404).json({ error: 'Retour introuvable' });
+      if (!r.consent_publication) return res.status(403).json({ error: "L'auteur n'a pas accepté la publication." });
+      if (r.published_support_id) return res.status(409).json({ error: 'Déjà transmis au circuit de modération.' });
+      const { data: ins, error: iErr } = await supabase.from('support_messages').insert({
+        type: 'temoignage', email: null, name: null, publication: 'anonyme',
+        message: r.temoignage.trim(), status: 'read',
+        admin_note: "Issu du questionnaire de la fenêtre d'observation (consentement de publication anonyme donné)"
+      }).select('id').single();
+      if (iErr) throw iErr;
+      await supabase.from('synchronicity_responses').update({ published_support_id: ins.id }).eq('id', r.id);
+      return res.status(200).json({ success: true });
     }
 
     // ── Section concordance-tirages (dashboard, tab-etude : concordance Oracle ↔ Yi King) ──
