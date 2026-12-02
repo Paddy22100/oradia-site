@@ -9986,7 +9986,7 @@ Réponds en français, sans tiret long, format markdown compact.`
       verifyAdminAuth(req);
       if (req.method !== 'GET') return res.status(405).end();
       const sb = createClient(process.env.SUPABASE_URL || 'https://nxzetkdozynyutlbhxdx.supabase.co', process.env.SUPABASE_SERVICE_ROLE_KEY);
-      const { arm, concurrencyLabels, resonanceLabels, statsByLabel } = require('../../lib/retro-stats.js');
+      const { arm, joint, concurrencyLabels, resonanceLabels, statsByLabel } = require('../../lib/retro-stats.js');
 
       try {
         const [sessRes, preRes, poolRes, poolOldestRes, poolNewestRes, lastCronRes, recentSessRes] = await Promise.all([
@@ -10082,6 +10082,8 @@ Réponds en français, sans tiret long, format markdown compact.`
           pool_available: poolRes.count || 0,
           past: arm(rows, 'past_bit'),
           future: arm(rows, 'future_bit'),
+          // Modèle conjoint passé + futur (voir lib/retro-stats.js)
+          joint: joint(rows, pre ? Number(pre.alpha) : 0.05),
           segments
         });
       } catch (e) {

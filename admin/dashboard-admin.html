@@ -3583,11 +3583,25 @@
                 </div>
             </div>
 
+            <!-- Passé ET futur ensemble -->
+            <div class="stat-card rounded-2xl p-6 mb-6" id="retro-joint-card">
+                <h4 class="text-gold font-semibold mb-1 flex items-center gap-2"><i class="fas fa-code-merge text-gold/60"></i> Passé ET futur ensemble</h4>
+                <p class="text-gold/50 text-xs mb-4">Les deux influences sont testées dans un seul modèle : l'effet de l'une est mesuré en tenant l'autre constante. Seuil corrigé pour deux tests simultanés.</p>
+                <div id="retro-joint-verdict" class="rounded-lg px-4 py-3 text-sm mb-4 border border-gold/20 text-light-gold/70">En attente de données.</div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center text-xs mb-3">
+                    <div class="bg-white/5 rounded-lg py-3"><div class="text-teal-300 font-bold text-lg" id="retro-joint-past-z">—</div><div class="text-gold/40">Passé (z)</div><div class="text-light-gold/70 mt-1">p = <span id="retro-joint-past-p">—</span></div></div>
+                    <div class="bg-white/5 rounded-lg py-3"><div class="text-purple-300 font-bold text-lg" id="retro-joint-future-z">—</div><div class="text-gold/40">Futur (z)</div><div class="text-light-gold/70 mt-1">p = <span id="retro-joint-future-p">—</span></div></div>
+                    <div class="bg-white/5 rounded-lg py-3"><div class="text-gold font-bold text-lg" id="retro-joint-lr">—</div><div class="text-gold/40">Test global (au moins un)</div><div class="text-light-gold/70 mt-1">p = <span id="retro-joint-lr-p">—</span></div></div>
+                </div>
+                <p class="text-gold/40 text-xs" id="retro-joint-note"></p>
+            </div>
+
             <!-- Comment lire -->
             <div class="stat-card rounded-2xl p-6 mb-6">
                 <h4 class="text-gold font-semibold mb-3 flex items-center gap-2"><i class="fas fa-circle-info text-gold/60"></i> Comment lire ces chiffres</h4>
                 <ul class="text-gold/70 text-sm leading-relaxed space-y-2 list-disc pl-5">
                     <li>Si passé et futur n'influencent PAS le présent, les deux taux tournent autour de <strong>50 %</strong> (pur hasard) : c'est l'attendu, et un résultat scientifique valable.</li>
+                    <li>Les deux jauges sont <strong>indépendantes</strong> : chacune est comparée au hasard séparément, elles ne se partagent pas un total de 100 %. Le passé et le futur peuvent donc s'écarter du hasard <strong>en même temps</strong> ; c'est ce que teste le bloc « Passé ET futur ensemble ».</li>
                     <li>Un écart franc et <strong>stable</strong> par rapport à 50 %, avec une <strong>p-value &lt; 0,05</strong>, serait le signal recherché — à <strong>confirmer par réplication</strong> avant toute conclusion.</li>
                     <li>Le <strong>z-score</strong> mesure l'ampleur de l'écart ; la <strong>p-value</strong>, la probabilité qu'il soit dû au hasard. Plus il y a de tirages, plus c'est fiable.</li>
                     <li>Tout est détaillé (pour un scientifique <em>et</em> un profane) dans le <strong>protocole PDF</strong> téléchargeable ci-dessus.</li>
@@ -17126,6 +17140,41 @@
             }
         }
 
+        // Bloc « Passé ET futur ensemble » : modèle conjoint (lib/retro-stats.js : joint).
+        function renderRetroJoint(j) {
+            const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+            const fmtP = (p) => (p == null ? '—' : (p < 0.001 ? '<0.001' : p.toFixed(3)));
+            const box = document.getElementById('retro-joint-verdict');
+            if (!box) return;
+            if (!j || j.verdict === 'insufficient') {
+                box.textContent = 'Pas assez de tirages complets (passé, présent et futur) pour estimer le modèle : minimum 10' + (j && j.n != null ? ' (' + j.n + ' pour l\'instant).' : '.');
+                box.className = 'rounded-lg px-4 py-3 text-sm mb-4 border border-gold/20 text-light-gold/60';
+                ['retro-joint-past-z', 'retro-joint-future-z', 'retro-joint-lr'].forEach(id => set(id, '—'));
+                ['retro-joint-past-p', 'retro-joint-future-p', 'retro-joint-lr-p'].forEach(id => set(id, '—'));
+                set('retro-joint-note', '');
+                return;
+            }
+            set('retro-joint-past-z', j.past.z.toFixed(2));
+            set('retro-joint-future-z', j.future.z.toFixed(2));
+            set('retro-joint-lr', j.lr.chi2.toFixed(2));
+            set('retro-joint-past-p', fmtP(j.past.p));
+            set('retro-joint-future-p', fmtP(j.future.p));
+            set('retro-joint-lr-p', fmtP(j.lr.p));
+            const ac = (j.alpha_corrected * 100).toFixed(1).replace('.', ',');
+            const dir = (c) => c.coef > 0 ? 'le présent tend à ressembler à ce bit' : 'le présent tend à s\'opposer à ce bit';
+            const V = {
+                both: ['⚠ Passé ET futur significatifs ensemble (chacun p < ' + ac + ' %). C\'est le signal recherché : ' + 'passé : ' + dir(j.past) + ' ; futur : ' + dir(j.future) + '. À confirmer par réplication avant toute conclusion.', 'border-amber-400/40 text-amber-300 bg-amber-400/10'],
+                past_only: ['Seul le passé sort du hasard (p < ' + ac + ' %) ; le futur reste conforme au hasard.', 'border-teal-400/30 text-teal-300 bg-teal-400/5'],
+                future_only: ['Seul le futur sort du hasard (p < ' + ac + ' %) ; le passé reste conforme au hasard.', 'border-purple-400/30 text-purple-300 bg-purple-400/5'],
+                global_only: ['Un écart global apparaît (test global), mais ni le passé ni le futur ne passent seuls le seuil corrigé : à suivre avec plus de tirages.', 'border-gold/30 text-gold bg-gold/5'],
+                none: ['Conforme au hasard pour l\'instant : ni le passé, ni le futur, ni les deux ensemble ne dépassent le hasard.', 'border-teal-400/20 text-teal-300/80 bg-teal-400/5']
+            }[j.verdict];
+            box.textContent = V[0];
+            box.className = 'rounded-lg px-4 py-3 text-sm mb-4 border ' + V[1];
+            const corr = j.corr_past_future == null ? '' : ' Corrélation passé/futur : ' + j.corr_past_future.toFixed(3) + ' (doit rester proche de 0).';
+            set('retro-joint-note', j.n + ' tirages complets. Avec ce nombre, un écart de correspondance d\'environ ' + String(j.min_detectable_pct_points).replace('.', ',') + ' points est détectable à 80 % de puissance : en dessous, l\'absence de signal ne prouve rien.' + corr);
+        }
+
         async function loadExperiment() {
             const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
             const fmtPct = (r) => (r == null ? '—' : (r * 100).toFixed(1) + ' %');
@@ -17210,6 +17259,7 @@
                 };
                 renderArm(d.past, 'past');
                 renderArm(d.future, 'future');
+                renderRetroJoint(d.joint);
 
                 const note = document.getElementById('retro-prereg-note');
                 if (note) {
