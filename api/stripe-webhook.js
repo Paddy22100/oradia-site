@@ -496,6 +496,7 @@ async function processEvent(event) {
                     stripeSubscriptionId: invSubId,
                     amountTotalCents: invoice.amount_paid || 0,
                     sourceRef: invoice.id,
+                    paymentIntentId: invoice.payment_intent || null,
                     trialSource: subscription?.metadata?.trial_source || null,
                     lang: subscription?.metadata?.lang === 'en' ? 'en' : 'fr'
                 });
@@ -772,7 +773,14 @@ async function processEvent(event) {
                         stripeCustomerId: session.customer || null,
                         stripeSubscriptionId: session.subscription || null,
                         amountTotalCents: extractedData.amount_total,
-                        sourceRef: sessionId,
+                        // Stripe envoie à la fois checkout.session.completed et (parfois en
+                        // quasi-simultané) invoice.payment_succeeded pour la 1ère facture d'un
+                        // abonnement (filet de sécurité ci-dessous, ligne ~491) : utiliser l'id
+                        // de facture plutôt que l'id de session comme source_ref permet à la
+                        // contrainte unique transactions_source_ref_unique d'absorber le second
+                        // insert (23505, ignoré via isDuplicateKey) au lieu de créer un vrai
+                        // doublon comptable — incident 2026-11-25 (Lederer wendy, 5 € en double).
+                        sourceRef: session.invoice || sessionId,
                         paymentIntentId: extractedData.payment_intent_id,
                         trialSource: session.metadata?.trial_source || null,
                         lang: session.metadata?.lang === 'en' ? 'en' : 'fr'

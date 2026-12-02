@@ -4247,6 +4247,7 @@
                             <option value="bic_prestations">BIC prestations — ménage, entretien, abonnements</option>
                             <option value="bic_ventes">BIC ventes — oracles et objets physiques</option>
                             <option value="bnc">Recettes BNC — magnétisme, consultations, conseil</option>
+                            <option value="hors_assiette">Hors assiette URSSAF — apport personnel, remboursement non imposable…</option>
                         </select>
                     </div>
                 </div>
@@ -17928,10 +17929,18 @@
                     if (b.recettesPrecommandeIncluses > 0) parts.push(`${fmt(b.recettesPrecommandeIncluses)} de précommandes`);
                     if (b.recettesDonsInclus > 0) parts.push(`${fmt(b.recettesDonsInclus)} de dons`);
                     const inclus = parts.length ? `Inclus dans cette base : ${parts.join(' + ')}. ` : '';
+                    // Argent réellement encaissé mais volontairement hors assiette (apport personnel,
+                    // remboursement non imposable...) — voir le menu déroulant "Case URSSAF" du
+                    // formulaire d'ajout. Toujours rappelé ici pour qu'un montant exclu ne passe
+                    // jamais inaperçu (incident 2026-12 : apport personnel saisi comme don en espèces,
+                    // compté à tort dans la base imposable avant ce correctif).
+                    const horsAssiette = b.recettesHorsAssiette > 0
+                        ? `${fmt(b.recettesHorsAssiette)} exclus de cette base (hors assiette : apport personnel, remboursement non imposable…). `
+                        : '';
                     const acre = b.acre
                         ? `Taux réduits de moitié par l'Acre jusqu'au ${factDateFr(b.acreLastDay)} — ils doublent ensuite.`
                         : `Acre terminée le ${factDateFr(b.acreLastDay)} : taux pleins.`;
-                    exclEl.textContent = inclus + acre;
+                    exclEl.textContent = inclus + horsAssiette + acre;
                 }
             }
             const transactions = data.data || [];

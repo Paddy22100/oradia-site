@@ -17,7 +17,7 @@ const { sendGuidanceConfirmationEmail, formatGuidanceDate } = require('../../lib
 const { sendAppBetaAccessEmail } = require('../../lib/app-beta-access-email.js');
 const { sendParcoursStockAlert } = require('../../lib/parcours-stock-alert.js');
 const { estimateStripeFees, getStripeFeesForPeriod, getMonthlyStripeFees, getStripeFeesDetail, ESTIMATE_RATE, ESTIMATE_FIXED_EUR } = require('../../lib/stripe-fees.js');
-const { parisDate, computeUrssaf, CATEGORY_BY_SOURCE } = require('../../lib/urssaf.js');
+const { parisDate, computeUrssaf, categoryOf, EXCLUDED_CATEGORY, CATEGORY_BY_SOURCE } = require('../../lib/urssaf.js');
 const { sendFactureEmail, sendDevisEmail, sendRelanceEmail, exempleFacture } = require('../../lib/facture-email.js');
 const { drawSevenCards, FAMILY_LABELS } = require('../../lib/tore-deck.js');
 const { resolveCardImageUrl } = require('../../lib/tore-card-images.js');
@@ -10058,14 +10058,18 @@ Réponds en français, sans tiret long, format markdown compact.`
         // Ce qui reste vraiment : l'URSSAF est un décaissement au même titre que Stripe.
         const tresorerieReelleEstimee = recettes - stripeFees - depenses - urssaf;
 
-        // Plus rien n'est exclu de la base déclarable : ces deux totaux ne servent plus qu'à
-        // rappeler dans le dashboard d'où vient le chiffre, pas à justifier un écart.
+        // Ces deux totaux ne servent plus qu'à rappeler dans le dashboard d'où vient le
+        // chiffre, pas à justifier un écart — mais doivent exclure ce qui est marqué
+        // "hors assiette" (apport personnel, remboursement non imposable...), sinon le
+        // rappel resterait trompeur même une fois correctement sorti de la base URSSAF
+        // elle-même (incident 2026-12 : un apport personnel saisi comme "don en espèces").
         const recettesPrecommandeIncluses = recetteRows
-          .filter(t => t.source === 'precommande')
+          .filter(t => t.source === 'precommande' && categoryOf(t) !== EXCLUDED_CATEGORY)
           .reduce((s, t) => s + parseFloat(t.amount), 0);
         const recettesDonsInclus = recetteRows
-          .filter(t => t.source === 'don' || t.source === 'don-especes')
+          .filter(t => (t.source === 'don' || t.source === 'don-especes') && categoryOf(t) !== EXCLUDED_CATEGORY)
           .reduce((s, t) => s + parseFloat(t.amount), 0);
+        const recettesHorsAssiette = urssafCalc.excluded || 0;
 
         // Nombre de factures jointes par transaction — une seule requête groupée plutôt
         // qu'un appel par ligne, pour afficher un badge dans la liste sans surcharger l'API.
@@ -10112,7 +10116,7 @@ Réponds en français, sans tiret long, format markdown compact.`
               cfp: urssafCalc.cfp,
               acre: urssafCalc.acre,
               acreLastDay: urssafCalc.acreLastDay,
-              recettesPrecommandeIncluses, recettesDonsInclus
+              recettesPrecommandeIncluses, recettesDonsInclus, recettesHorsAssiette
             }
           }
         });
@@ -10663,7 +10667,8 @@ Réponds en français, sans tiret long, format markdown compact.`
       if (error) throw error;
 
       const LIBELLE_CASE = {
-        bnc: 'Recettes BNC', bic_ventes: 'BIC ventes', bic_prestations: 'BIC prestations'
+        bnc: 'Recettes BNC', bic_ventes: 'BIC ventes', bic_prestations: 'BIC prestations',
+        [EXCLUDED_CATEGORY]: 'Hors assiette (non imposable)'
       };
       const esc = (v) => {
         const s = String(v == null ? '' : v);
@@ -10676,7 +10681,7 @@ Réponds en français, sans tiret long, format markdown compact.`
       for (const t of data || []) {
         const f = t.factures || {};
         const snap = f.client_snapshot || {};
-        const cat = t.urssaf_category || (CATEGORY_BY_SOURCE[t.source] || 'bic_prestations');
+        const cat = categoryOf(t);
         total += parseFloat(t.amount) || 0;
         lines.push([
           t.date, f.numero || '', snap.nom || '', t.description || t.category || '',
