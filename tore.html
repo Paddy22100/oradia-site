@@ -3022,6 +3022,16 @@ body:has(#tore-extra-overlay) #tore-beam-svg {
           </button>
         </div>
 
+        <!-- Avertissement téléchargement : certains navigateurs (Chrome notamment)
+             téléchargent un modèle de reconnaissance vocale hors-ligne au premier
+             usage du micro (plusieurs centaines de Mo), une seule fois pour tout le
+             navigateur. Masqué par défaut, affiché par JS uniquement si le bouton
+             micro l'est aussi (voir setupIntentionMic). -->
+        <p id="tore-intention-mic-note" style="display:none;text-align:center;font-size:clamp(10px,1.1vw,12px);color:rgba(245,231,161,0.55);font-style:italic;margin:-4px 0 0;">
+          <i class="fas fa-circle-info" aria-hidden="true"></i>
+          Dictée vocale : votre navigateur peut télécharger un modèle hors-ligne (jusqu'à environ 750&nbsp;Mo) lors du tout premier usage — une seule fois, jamais resollicité ensuite.
+        </p>
+
         <!-- Checklist de validation en temps réel : montre à l'utilisateur ce qui
              manque pour activer le bouton (réduit l'abandon face au bouton grisé). -->
         <div id="tore-intention-checklist" class="tore-checklist" aria-live="polite">
@@ -7087,6 +7097,8 @@ function showArrowForStep(stepIndex, isMatch) {
     micBtn.style.display = 'flex';
     micBtn.style.alignItems = 'center';
     micBtn.style.justifyContent = 'center';
+    const micNote = el('tore-intention-mic-note');
+    if (micNote) micNote.style.display = 'block';
 
     const recognition = new SpeechRecognitionCtor();
     recognition.lang = 'fr-FR';
