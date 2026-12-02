@@ -436,6 +436,10 @@
                 <textarea id="temoignage" class="free-text"
                     placeholder="A moment, an image, an encounter... share what struck you, even if it seems trivial."
                     maxlength="1000"></textarea>
+                <label style="display:flex;align-items:flex-start;gap:10px;margin-top:10px;font-size:12px;line-height:1.5;color:rgba(232,228,212,0.7);cursor:pointer;">
+                    <input type="checkbox" id="consentPublication" style="margin-top:3px;flex-shrink:0;width:16px;height:16px;accent-color:#d4af37;">
+                    <span>I agree that this testimonial may be published on the site, anonymously (optional).</span>
+                </label>
             </div>
 
             <button type="button" id="submitBtn" class="btn-submit" onclick="submitSurvey()">
@@ -540,6 +544,7 @@
         const resonanceSelected = document.querySelector('#resonanceRow .radio-btn.selected');
         const etatSelected = document.querySelector('#etatRow .radio-btn.selected');
         const temoignage = document.getElementById('temoignage').value.trim();
+        const consent = !!(document.getElementById('consentPublication') || {}).checked;
 
         const btn = document.getElementById('submitBtn');
         btn.disabled = true;
@@ -556,6 +561,7 @@
                     resonance:  resonanceSelected?.dataset.val || null,
                     etat:       etatSelected?.dataset.val || null,
                     temoignage: temoignage || null,
+                    consent:    consent,
                 })
             });
 
