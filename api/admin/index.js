@@ -9672,7 +9672,8 @@ Réponds en français, sans tiret long, format markdown compact.`
         const isApp = body.is_app === true;
         const utmSource = String(body.utm_source || '').slice(0, 100) || null;
         // Étape nommée du funnel de conversion (facultatif) — voir funnel_events.
-        const FUNNEL_EVENTS = ['intention_saisie', 'tirage_lance', 'analyse_affichee', 'email_laisse', 'precommande_offre_ajoutee', 'precommande_checkout_lance', 'parrainage_lien_utilise'];
+        const FUNNEL_EVENTS = ['intention_saisie', 'tirage_lance', 'analyse_affichee', 'email_laisse', 'precommande_offre_ajoutee', 'precommande_checkout_lance', 'parrainage_lien_utilise',
+          'guidance_cta_clic', 'guidance_formule_clic', 'guidance_consentement', 'guidance_calendrier_affiche', 'guidance_calendrier_erreur', 'guidance_reservation'];
         const event = FUNNEL_EVENTS.includes(String(body.event || '')) ? body.event : null;
         if (!sessionId || (!pagePath && !event)) return res.status(204).end();
         // Rejette les requêtes qui ne proviennent pas réellement d'une page oradia.fr. Cet
@@ -10894,19 +10895,25 @@ Réponds en français, sans tiret long, format markdown compact.`
       // si une table/migration manque.
       let funnel = null;
       let funnelPrecommande = null;
+      let funnelGuidance = null;
       try {
         // Même plafond de pagination que plus haut — non chaîné à la première requête
         // uniquement par coïncidence de volumes actuels, mais silencieusement exposé au
         // même risque de troncature dès que le trafic sur la page Tore grandira.
-        const [toreViews, events, { count: newSubs }, precommandeViews, { count: preordersPayees }] = await Promise.all([
+        const [toreViews, events, { count: newSubs }, precommandeViews, { count: preordersPayees }, guidanceViews, guidancesBooked] = await Promise.all([
           sbFetchAllRows(() => sb.from('page_views').select('session_id')
             .gte('created_at', since).ilike('path', '%tore.html%').order('created_at', { ascending: false })),
-          sbFetchAllRows(() => sb.from('funnel_events').select('session_id, event_name')
+          sbFetchAllRows(() => sb.from('funnel_events').select('session_id, event_name, path')
             .gte('created_at', since).order('created_at', { ascending: false })),
           sb.from('tore_subscriptions').select('*', { count: 'exact', head: true }).gte('created_at', since).eq('status', 'active'),
           sbFetchAllRows(() => sb.from('page_views').select('session_id')
             .gte('created_at', since).ilike('path', '%precommande-oracle.html%').order('created_at', { ascending: false })),
-          sb.from('preorders').select('*', { count: 'exact', head: true }).gte('created_at', since).eq('paid_status', 'completed')
+          sb.from('preorders').select('*', { count: 'exact', head: true }).gte('created_at', since).eq('paid_status', 'completed'),
+          sbFetchAllRows(() => sb.from('page_views').select('session_id')
+            .gte('created_at', since).in('path', ['/guidance', '/guidance.html', '/guidance/']).order('created_at', { ascending: false })),
+          // Réservations réellement enregistrées par le webhook Cal.com (table guidances).
+          sb.from('guidances').select('*', { count: 'exact', head: true }).gte('created_at', since)
+            .then(r => r, () => ({ count: null }))
         ]);
         // Funnel CHAÎNÉ : chaque étape ne compte que les sessions ayant franchi
         // cette étape ET toutes les précédentes. Sans chaînage, les compteurs
@@ -10948,6 +10955,31 @@ Réponds en français, sans tiret long, format markdown compact.`
           // Comme "abonnements" ci-dessus : la session Stripe finale n'est pas chaînable
           // par session_id (redirection Stripe), présenté comme conversion de la période.
           precommandes_payees:  preordersPayees || 0
+        };
+
+        // Funnel guidance : distingue « personne ne clique » d'un bug technique
+        // (calendrier Cal.com qui ne s'affiche pas, réservation non enregistrée…).
+        // Étapes chaînées par session à partir de la visite de /guidance ; les clics vers
+        // /guidance depuis les autres pages sont présentés à part, par page d'origine.
+        const guidanceVisitSessions = new Set((guidanceViews || []).map(r => r.session_id));
+        const sFormule    = chain(guidanceVisitSessions, sessionsFor('guidance_formule_clic'));
+        const sConsent    = chain(sFormule,    sessionsFor('guidance_consentement'));
+        const sCalendrier = chain(sConsent,    sessionsFor('guidance_calendrier_affiche'));
+        const sResa       = chain(sCalendrier, sessionsFor('guidance_reservation'));
+        const ctaEvents = (events || []).filter(e => e.event_name === 'guidance_cta_clic');
+        const ctaByPage = {};
+        for (const e of ctaEvents) { const k = e.path || '(inconnue)'; ctaByPage[k] = (ctaByPage[k] || 0) + 1; }
+        funnelGuidance = {
+          cta_clics:            ctaEvents.length,
+          cta_par_page:         Object.entries(ctaByPage).map(([page, clics]) => ({ page, clics })).sort((a, b) => b.clics - a.clics).slice(0, 10),
+          visites:              guidanceVisitSessions.size,
+          formules_cliquees:    sFormule.size,
+          consentements:        sConsent.size,
+          calendriers_affiches: sCalendrier.size,
+          calendriers_erreur:   sessionsFor('guidance_calendrier_erreur').size,
+          reservations_suivies: sResa.size,
+          // Non chaîné (webhook Cal.com) : réservations réellement enregistrées sur la période.
+          reservations_enregistrees: guidancesBooked && guidancesBooked.count != null ? guidancesBooked.count : null
         };
       } catch (_) { /* migration funnel_events pas encore exécutée — on omet simplement le funnel */ }
 
@@ -11079,6 +11111,7 @@ Sois honnête si les données sont trop limitées pour conclure quoi que ce soit
         traffic,
         funnel,
         funnel_precommande: funnelPrecommande,
+        funnel_guidance: funnelGuidance,
         referral,
         conversions,
         logs_stats: { errors, server_errors: serverErrors, client_errors: clientErrors, warnings, total: (logs||[]).length }

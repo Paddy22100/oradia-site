@@ -3921,6 +3921,15 @@
                 </div>
             </div>
 
+            <!-- Funnel de conversion — Guidances (prise de rendez-vous Cal.com) -->
+            <div class="stat-card rounded-2xl p-6 mt-6">
+                <h4 class="text-gold font-semibold mb-1 flex items-center gap-2"><i class="fas fa-calendar-check text-gold/60"></i> Funnel de conversion — Guidances</h4>
+                <p class="text-gold/40 text-xs mb-4">Clics « Prendre rendez-vous » et parcours de réservation sur /guidance. Si les clics existent mais que le calendrier ne s'affiche pas (ou qu'une erreur apparaît), c'est un bug ; si personne ne clique, c'est un manque de visibilité ou d'intérêt.</p>
+                <div id="analytics-funnel-guidance" class="space-y-3">
+                    <p class="text-gold/30 italic text-sm text-center py-4">Chargement…</p>
+                </div>
+            </div>
+
             <!-- Funnel de conversion — Parrainage -->
             <div class="stat-card rounded-2xl p-6 mt-6">
                 <div class="flex items-center justify-between gap-3 mb-1 flex-wrap">
@@ -14847,6 +14856,43 @@
             el.innerHTML = buildFunnelStepsHtml(steps);
         }
 
+        function renderGuidanceFunnel(funnel) {
+            const el = document.getElementById('analytics-funnel-guidance');
+            if (!el) return;
+            if (!funnel) {
+                el.innerHTML = '<p class="text-gold/30 italic text-sm text-center py-4">Données indisponibles pour cette période.</p>';
+                return;
+            }
+            const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+            const steps = [
+                { label: 'Visites de /guidance',                    value: funnel.visites,              color: '#d4af37', icon: 'fa-eye' },
+                { label: 'Clic sur une formule (30 min / 1 h)',     value: funnel.formules_cliquees,    color: '#f0c75e', icon: 'fa-hand-pointer' },
+                { label: 'Conditions acceptées',                     value: funnel.consentements,        color: '#fbbf24', icon: 'fa-file-signature' },
+                { label: 'Calendrier Cal.com affiché',               value: funnel.calendriers_affiches, color: '#a78bfa', icon: 'fa-calendar' },
+                { label: 'Réservation confirmée (sur le site)',      value: funnel.reservations_suivies, color: '#4ade80', icon: 'fa-circle-check' }
+            ];
+            let html = '';
+            html += '<div class="grid grid-cols-2 gap-3 mb-2">'
+                + '<div class="rounded-xl p-3" style="background:rgba(212,175,55,0.06);border:1px solid rgba(212,175,55,0.15)"><p class="text-gold/50 text-xs">Clics vers /guidance depuis les autres pages</p><p class="text-gold text-2xl font-bold">' + esc(funnel.cta_clics) + '</p></div>'
+                + '<div class="rounded-xl p-3" style="background:rgba(74,222,128,0.06);border:1px solid rgba(74,222,128,0.2)"><p class="text-gold/50 text-xs">Réservations enregistrées (webhook Cal.com)</p><p class="text-2xl font-bold" style="color:#4ade80">' + (funnel.reservations_enregistrees == null ? '—' : esc(funnel.reservations_enregistrees)) + '</p></div>'
+                + '</div>';
+            if (funnel.calendriers_erreur > 0) {
+                html += '<p class="text-sm rounded-lg px-3 py-2" style="background:rgba(248,113,113,0.12);color:#fca5a5"><i class="fas fa-triangle-exclamation mr-1"></i>' + esc(funnel.calendriers_erreur) + ' session(s) où le calendrier Cal.com n\'a pas pu se charger — à vérifier.</p>';
+            }
+            if (funnel.consentements > 0 && funnel.calendriers_affiches === 0) {
+                html += '<p class="text-sm rounded-lg px-3 py-2" style="background:rgba(248,113,113,0.12);color:#fca5a5"><i class="fas fa-triangle-exclamation mr-1"></i>Des visiteurs ont accepté les conditions mais aucun calendrier ne s\'est affiché : piste de bug.</p>';
+            }
+            html += steps[0].value === 0
+                ? '<p class="text-gold/30 italic text-sm text-center py-4">Aucune visite sur /guidance pour cette période.</p>'
+                : buildFunnelStepsHtml(steps);
+            if (funnel.cta_par_page && funnel.cta_par_page.length) {
+                html += '<div class="mt-4"><p class="text-gold/50 text-xs mb-2">Pages d\'où partent les clics vers /guidance</p><ul class="space-y-1">'
+                    + funnel.cta_par_page.map(r => '<li class="flex justify-between text-sm"><span class="text-light-gold/80 truncate mr-3">' + esc(r.page) + '</span><span class="text-gold font-semibold">' + esc(r.clics) + '</span></li>').join('')
+                    + '</ul></div>';
+            }
+            el.innerHTML = html;
+        }
+
         function renderReferralFunnel(referral) {
             const el = document.getElementById('analytics-funnel-referral');
             const rateEl = document.getElementById('ana-referral-rate');
@@ -17489,6 +17535,7 @@
 
                 renderFunnel(data.funnel);
                 renderPrecommandeFunnel(data.funnel_precommande);
+                renderGuidanceFunnel(data.funnel_guidance);
                 renderReferralFunnel(data.referral);
 
                 // Graphique donut nouveaux vs anciens visiteurs

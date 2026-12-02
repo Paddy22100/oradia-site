@@ -81,6 +81,21 @@
       } catch (e) {}
     };
 
+    // Clics vers la page de réservation des guidances (« Prendre rendez-vous », menu,
+    // pied de page, modale freemium…) : on enregistre la page d'où part le clic pour
+    // distinguer « personne ne clique » de « les clics n'aboutissent pas ».
+    document.addEventListener('click', function (e) {
+      try {
+        var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+        if (!a) return;
+        var target = new URL(a.getAttribute('href'), location.href);
+        if (target.hostname !== location.hostname) return;
+        if (!/^\/guidance(?:\.html)?\/?$/.test(target.pathname)) return;
+        if (/^\/guidance(?:\.html)?\/?$/.test(location.pathname)) return; // lien interne à la page elle-même
+        window.oradiaTrackEvent('guidance_cta_clic');
+      } catch (err) {}
+    }, true);
+
     // ── Capture des erreurs JS côté client (first-party, sans outil tiers) ──
     // Objectif : rendre les vrais bugs UX mesurables dans le dashboard admin
     // (table system_logs). Plafonné à 5 erreurs par session et dédupliqué pour
