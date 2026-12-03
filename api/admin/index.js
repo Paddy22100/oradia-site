@@ -39,7 +39,17 @@ async function normalizeImageForSocial(imageUrl) {
     const meta = await sharp(buf).metadata();
     if (!meta.width || !meta.height) return null;
     const ratio = meta.width / meta.height;
-    if (ratio >= 0.8 && ratio <= 1.91) return null;
+    if (ratio >= 0.8 && ratio <= 1.91) {
+      // Proportions déjà acceptées : seul le format compte. Instagram n'accepte que le
+      // JPEG — une image WebP faisait échouer la publication (« L'ID multimédia n'est pas
+      // disponible », 9007) et Make désactivait alors tout le scénario (post du 02/12/2026).
+      if (meta.format === 'jpeg' && meta.width <= 1440) return null;
+      return await sharp(buf)
+        .resize({ width: 1440, withoutEnlargement: true })
+        .flatten({ background: { r: 5, g: 15, b: 31 } })
+        .jpeg({ quality: 88 })
+        .toBuffer();
+    }
 
     let targetW, targetH;
     if (ratio < 0.8) {
@@ -563,6 +573,12 @@ async function sendDueSocialPosts(supabase) {
       // passée, ou sur une ligne créée avant elle — les 3 réseaux restent alors activés,
       // comportement historique inchangé.
       const netw = { facebook: true, instagram: true, linkedin: true, ...(post.networks || {}) };
+      // Filet : un post programmé avant la conversion systématique peut encore porter une
+      // image WebP, refusée par Instagram → conversion JPEG au moment de l'envoi.
+      if (post.image_url && !/\.jpe?g(\?|$)/i.test(post.image_url)) {
+        post.image_url = await ensureSafeSocialImageUrl(post.image_url);
+        await supabase.from('social_posts').update({ image_url: post.image_url }).eq('id', post.id);
+      }
       const makeRes = await fetch(MAKE_WEBHOOK_URL, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -9059,6 +9075,11 @@ module.exports = async (req, res) => {
           if (!claimed || claimed.length === 0) return res.status(409).json({ error: 'Ce post est déjà en cours de publication ou publié.' });
           const netw = { facebook: true, instagram: true, linkedin: true, ...(post.networks || {}) };
           try {
+            // Même filet JPEG que sendDueSocialPosts (Instagram refuse le WebP).
+            if (post.image_url && !/\.jpe?g(\?|$)/i.test(post.image_url)) {
+              post.image_url = await ensureSafeSocialImageUrl(post.image_url);
+              await sbSocialList.from('social_posts').update({ image_url: post.image_url }).eq('id', post.id);
+            }
             const makeRes = await fetch(MAKE_WEBHOOK_URL, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
