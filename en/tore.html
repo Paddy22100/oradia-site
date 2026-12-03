@@ -299,6 +299,38 @@
     transform: translateY(-1px);
   }
 
+  /* Voice dictation for the intention (native browser speech recognition, local and
+     free — see tore-intention-mic below). Hidden by default: shown in JS only if the
+     browser supports the API, so a dead button is never shown on unsupported browsers. */
+  .tore-mic-btn {
+    display: none;
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid rgba(212,175,55,0.4);
+    background: rgba(10,25,47,0.75);
+    color: rgba(212,175,55,0.85);
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s, color 0.2s;
+    z-index: 1;
+  }
+  .tore-mic-btn:hover {
+    border-color: rgba(212,175,55,0.7);
+    color: rgba(245,231,161,0.95);
+  }
+  .tore-mic-btn.is-listening {
+    border-color: rgba(220,90,90,0.8);
+    color: rgba(240,140,140,0.95);
+    animation: tore-mic-pulse 1.4s ease-in-out infinite;
+  }
+  @keyframes tore-mic-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(220,90,90,0.35); }
+    50% { box-shadow: 0 0 0 7px rgba(220,90,90,0); }
+  }
+
   /* Checklist de validation en temps réel */
   .tore-checklist {
     display: flex;
@@ -2983,7 +3015,20 @@ body:has(#tore-extra-overlay) #tore-beam-svg {
                     style="background: rgba(10,25,47,0.7); border: 1px solid rgba(212,175,55,0.35); backdrop-filter: blur(12px); min-height: clamp(92px,16vh,140px); padding: clamp(8px,1.2vh,18px); font-size: clamp(13px,1.4vw,17px);"
                     placeholder="E.g. How can I move forward calmly in my current situation?"
                     required></textarea>
+          <button type="button" id="tore-intention-mic" class="tore-mic-btn"
+                  aria-label="Dictate your intention by voice" title="Dictate by voice">
+            <i class="fas fa-microphone" aria-hidden="true"></i>
+          </button>
         </div>
+
+        <!-- Download warning: some browsers (notably Chrome) download an offline
+             speech recognition model on first mic use (several hundred MB), once
+             per browser. Hidden by default, shown by JS only when the mic button
+             is too (see setupIntentionMic). -->
+        <p id="tore-intention-mic-note" style="display:none;text-align:center;font-size:clamp(10px,1.1vw,12px);color:rgba(245,231,161,0.55);font-style:italic;margin:-4px 0 0;">
+          <i class="fas fa-circle-info" aria-hidden="true"></i>
+          Voice dictation: your browser may download an offline model (up to about 750&nbsp;MB) on first use — just once, never asked again afterwards.
+        </p>
 
         <!-- Checklist de validation en temps réel : montre à l'utilisateur ce qui
              manque pour activer le bouton (réduit l'abandon face au bouton grisé). -->
@@ -6913,9 +6958,70 @@ function showArrowForStep(stepIndex, isMatch) {
     input.addEventListener('keyup', updateSubmitBtn);
     input.addEventListener('paste', () => setTimeout(updateSubmitBtn, 0));
   }
-  
+
   // Exécuter la configuration
   setupIntentionValidation();
+
+  // Voice dictation for the intention: native browser SpeechRecognition, no server
+  // call and no paid third-party service — no API key, no cost, works like the
+  // keyboard input it replaces. Button hidden by default (see .tore-mic-btn CSS)
+  // and shown here only if the browser exposes the API: never a dead-looking button.
+  (function setupIntentionMic() {
+    const SpeechRecognitionCtor = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const micBtn = el('tore-intention-mic');
+    const input = el('tore-intention-input');
+    if (!SpeechRecognitionCtor || !micBtn || !input) return;
+
+    micBtn.style.display = 'flex';
+    micBtn.style.alignItems = 'center';
+    micBtn.style.justifyContent = 'center';
+    const micNote = el('tore-intention-mic-note');
+    if (micNote) micNote.style.display = 'block';
+
+    const recognition = new SpeechRecognitionCtor();
+    recognition.lang = 'en-US';
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    let listening = false;
+
+    recognition.addEventListener('result', (event) => {
+      const transcript = Array.from(event.results)
+        .map(r => r[0].transcript)
+        .join(' ')
+        .trim();
+      if (!transcript) return;
+      // Replaces rather than appends: redoing a dictation after an error should not
+      // duplicate text already present.
+      input.value = transcript;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.focus();
+    });
+
+    recognition.addEventListener('end', () => {
+      listening = false;
+      micBtn.classList.remove('is-listening');
+    });
+
+    recognition.addEventListener('error', () => {
+      listening = false;
+      micBtn.classList.remove('is-listening');
+      // No blocking alert: the user can always type instead, dictation is only an
+      // optional convenience.
+    });
+
+    micBtn.addEventListener('click', () => {
+      if (listening) { recognition.stop(); return; }
+      try {
+        listening = true;
+        micBtn.classList.add('is-listening');
+        recognition.start();
+      } catch (e) {
+        listening = false;
+        micBtn.classList.remove('is-listening');
+      }
+    });
+  })();
 
   // Pré-remplit l'intention depuis un lien externe (?intention=...) — utilisé par le
   // bouton "Faire un tirage sur cette question" du bilan de parcours (member/tirages.html).

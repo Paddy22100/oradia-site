@@ -17435,7 +17435,8 @@
             P(d.hypotheses || 'H1 (passé vers présent) : taux de correspondance pré-tiré/présent different de 50 %. H2 (futur vers présent) : taux post-tiré/présent different de 50 %. H0 : les deux = 50 % (aucun effet).', { after: 2 });
             P('Métrique principale : taux de correspondance de bits, test binomial bilatéral comparé à la baseline marginale (le taux de correspondance attendu compte tenu de la proportion de 1 de chaque flux, neutralise tout biais d\'un flux).', {});
             P('Contrôle : comparaison à la baseline marginale et ré-appariement (permutation) des tirages entre eux. Aucune fausse lecture n\'est jamais donnée à un consultant : le contrôle est purement statistique, a posteriori.', {});
-            P('Validité : seuls les tirages 100 % quantiques (ANU ou Outshift) sont retenus ; tout tirage reposant sur le repli cryptographique est exclu. Règle d\'arrêt : objectif de N fixé à l\'avance (pas d\'arrêt opportuniste). Analyse bilatérale, seuil alpha = ' + (d.alpha ?? 0.05) + '.', { after: 3 });
+            P('Analyse conjointe (complément, partie 3ter) : régression logistique du bit du présent sur les bits du passé et du futur simultanément, seuil de Bonferroni (alpha / 2) et test global du rapport de vraisemblance ; décrite et chiffrée en direct plus bas.', { lh: 5, after: 1 });
+            P('Métrique principale : les tirages 100 % quantiques (ANU ou Outshift) sont retenus ; tout tirage reposant sur le repli cryptographique est exclu. Règle d\'arrêt : objectif de N fixé à l\'avance (pas d\'arrêt opportuniste). Analyse bilatérale, seuil alpha = ' + (d.alpha ?? 0.05) + '.', { after: 3 });
 
             // PARTIE 3 — RÉSULTATS EN DIRECT
             H('3. Résultats en direct');
@@ -17519,8 +17520,45 @@
             }
 
             // PARTIE 4 — HONNÊETÉ
+            // PARTIE 3ter — ANALYSE CONJOINTE PASSÉ ET FUTUR (voir lib/retro-stats.js : joint).
+            // Chiffres recalculés côté serveur à chaque export (d = /experiment-stats frais).
+            H('3ter. Analyse conjointe : passé ET futur ensemble (complément)');
+            P('En clair — Les deux tests ci-dessus sont indépendants : chacun compare un bit (passé, futur) au présent, séparément. Ils ne se partagent pas un total de 100 % : le passé et le futur peuvent s\'écarter du hasard en même temps, ou aucun des deux. Pour savoir si les DEUX comptent à la fois, il faut les mettre dans un seul modèle, où l\'effet de l\'un est mesuré en tenant l\'autre constant. C\'est l\'objet de cette partie.', { after: 2 });
+            P('Méthode — Régression logistique : bit du présent (0/1) expliqué par le bit du passé et le bit du futur, codés -1/+1 (modèle : logit P(présent = 1) = b0 + b1 x passé + b2 x futur). Un coefficient positif signifie que le présent tend à ressembler au bit en question ; un coefficient négatif, qu\'il tend à s\'y opposer ; zéro, aucun lien. Chaque coefficient est testé par un test de Wald (z) ; un test du rapport de vraisemblance à 2 degrés de liberté teste « au moins un des deux ». Estimation par moindres carrés repondérés itératifs (IRLS), sans prior ni ajustement.', { after: 2 });
+            P('Seuil — Deux tests simultanés : correction de Bonferroni, chaque coefficient est jugé au seuil alpha / 2 (soit 2,5 % pour alpha = 5 %), de sorte que la probabilité d\'au moins un faux positif reste de l\'ordre de alpha. L\'hypothèse « passé ET futur » n\'est retenue que si LES DEUX coefficients passent ce seuil corrigé.', { after: 2 });
+            P('Statut — Cette analyse a été ajoutée après le début de la collecte et ne modifie en rien les hypothèses pré-enregistrées H1 et H2 (partie 2). Elle est donc complémentaire : tout résultat positif doit être répliqué sur des données postérieures avant d\'être présenté comme une preuve.', { after: 2 });
+            P('Hypothèse d\'indépendance — Les nombres du passé (réserve scellée) et du futur (tirés après l\'intention) sont générés séparément ; leur corrélation observée est rapportée ci-dessous et doit rester proche de 0. Une valeur éloignée de 0 signalerait un défaut de conception et rendrait les coefficients difficiles à interpréter.', { after: 3 });
+            P('Résultats en direct :', { style: 'bold', after: 1 });
+            const jn = d.joint;
+            if (!jn || jn.verdict === 'insufficient') {
+                P('Pas assez de tirages complets (passé, présent et futur renseignés) pour estimer le modèle : minimum 10' + (jn && jn.n != null ? ', ' + jn.n + ' à ce jour.' : '.'), { size: 9, color: MUTE, after: 3 });
+            } else {
+                const fp = (p) => (p < 0.001 ? '<0.001' : p.toFixed(3));
+                const orLine = (label, c) => {
+                    const or = Math.exp(2 * c.coef), lo = Math.exp(2 * (c.coef - 1.96 * c.se)), hi = Math.exp(2 * (c.coef + 1.96 * c.se));
+                    return label + ' : coefficient ' + c.coef.toFixed(3) + ' (erreur-type ' + c.se.toFixed(3) + '), z = ' + c.z.toFixed(2) + ', p = ' + fp(c.p) + ' ; rapport de cotes ' + or.toFixed(2) + ' (IC 95 % ' + lo.toFixed(2) + ' à ' + hi.toFixed(2) + ').';
+                };
+                P(jn.n + ' tirages complets (passé, présent, futur).', { size: 9, color: MUTE, after: 1 });
+                P(orLine('Passé', jn.past), { size: 9, lh: 4.4, after: 1 });
+                P(orLine('Futur', jn.future), { size: 9, lh: 4.4, after: 1 });
+                P('Test global (au moins un des deux) : khi-deux = ' + jn.lr.chi2.toFixed(2) + ' (2 ddl), p = ' + fp(jn.lr.p) + '.', { size: 9, lh: 4.4, after: 1 });
+                P('Seuil corrigé par coefficient : ' + (jn.alpha_corrected * 100).toFixed(1).replace('.', ',') + ' % (alpha = ' + (jn.alpha * 100).toFixed(0) + ' %, Bonferroni sur 2 tests).', { size: 9, lh: 4.4, after: 1 });
+                P('Corrélation passé/futur : ' + (jn.corr_past_future == null ? 'non calculable' : jn.corr_past_future.toFixed(3)) + ' (attendu : proche de 0).', { size: 9, lh: 4.4, after: 1 });
+                P('Puissance : avec ' + jn.n + ' tirages, un écart de correspondance d\'environ ' + String(jn.min_detectable_pct_points).replace('.', ',') + ' points de pourcentage est détectable à 80 % de puissance ; en dessous, l\'absence de signal ne prouve pas l\'absence d\'effet.', { size: 9, lh: 4.4, after: 2 });
+                const VERD = {
+                    both: 'Conclusion : le passé ET le futur dépassent le hasard ensemble (chacun sous le seuil corrigé). C\'est le signal recherché ; à confirmer par réplication avant toute conclusion.',
+                    past_only: 'Conclusion : seul le passé dépasse le hasard (seuil corrigé) ; le futur reste conforme au hasard. L\'hypothèse « passé ET futur » n\'est pas soutenue pour l\'instant.',
+                    future_only: 'Conclusion : seul le futur dépasse le hasard (seuil corrigé) ; le passé reste conforme au hasard. L\'hypothèse « passé ET futur » n\'est pas soutenue pour l\'instant.',
+                    global_only: 'Conclusion : un écart global apparaît (test global) mais aucun des deux coefficients ne passe seul le seuil corrigé : à suivre avec davantage de tirages.',
+                    none: 'Conclusion : conforme au hasard pour l\'instant : ni le passé, ni le futur, ni les deux ensemble ne dépassent le hasard.'
+                };
+                P(VERD[jn.verdict] || '', { style: 'bold', size: 9.5, after: 3 });
+            }
+            P('Lecture des résultats possibles : (1) aucun des deux significatif = conforme à l\'hypothèse nulle ; (2) un seul significatif = effet d\'un seul sens temporel, qui ne soutient pas « passé ET futur » ; (3) les deux significatifs au seuil corrigé = signal conjoint, à répliquer ; (4) test global seul significatif = indice à suivre, non concluant.', { size: 9, lh: 4.4, after: 4 });
+
             H('4. Limites et honnêteté scientifique');
             P('Ce domaine (rétrocausalité, psychokinèse rétroactive) est très contesté et son historique de réplication est mauvais (ex. Bem, 2011, non répliqué). Le résultat le plus probable est nul — et c\'est un résultat valable. Un écart, même significatif, ne « prouverait » rien à lui seul : seule une réplication indépendante, sur un protocole pré-enregistré comme celui-ci, aurait une valeur probante. Sous la physique standard, les trois bits sont indépendants et se correspondent à 50 %, quel que soit l\'ordre temporel. Ce document et ses chiffres sont générés automatiquement et sans sélection : ils reflètent l\'état réel de l\'étude à la date indiquée.', {});
+            P('Analyse conjointe (partie 3ter) : troisième famille de tests, ajoutée après le début de la collecte. Le modèle logistique suppose des effets additifs et symétriques (aucune interaction passé x futur n\'est testée) et la correction de Bonferroni ne porte que sur ses deux coefficients, pas sur la multiplication des analyses (H1, H2, 3bis, 3ter) : un résultat isolé, même significatif, reste un indice à répliquer.', { lh: 5, after: 2 });
             P('Les pistes exploratoires de la partie 3bis ajoutent un risque supplémentaire de comparaisons multiples (plus on teste de sous-groupes, plus la chance d\'en trouver un "significatif" par pur hasard augmente) : un écart isolé dans l\'un de ces sous-groupes pèse donc moins qu\'un écart sur H1/H2, et ne justifie à lui seul aucun changement de protocole.', { after: 4 });
 
             P(`© Oradia — Rudy Boucheron, ${new Date().getFullYear()}. Protocole et méthodologie originaux.`, { size: 8, style: 'italic', color: [150, 150, 160], after: 0 });
