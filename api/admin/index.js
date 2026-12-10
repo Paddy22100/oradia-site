@@ -1535,7 +1535,13 @@ async function handleData(req, res) {
               method: 'POST',
               headers: { 'Authorization': `Bearer ${process.env.CRON_SECRET}` }
             });
-            fenetreCloseResult = await fr.json().catch(() => ({ status: fr.status }));
+            // Lu comme texte d'abord (un body ne se consomme qu'une fois) : si le JSON est
+            // invalide, on garde le texte brut au lieu de le perdre silencieusement derrière un
+            // simple "?" dans le log — c'est justement ce texte qui dirait pourquoi ça a échoué
+            // (incident du 08/12 : log "? mail(s)" sans aucune piste pour comprendre pourquoi).
+            const fenetreRawText = await fr.text().catch(() => '');
+            try { fenetreCloseResult = JSON.parse(fenetreRawText); }
+            catch (e) { fenetreCloseResult = { status: fr.status, rawBody: fenetreRawText.slice(0, 500) }; }
             await logSystemEvent(supabase, { level: 'info', source: 'cron-relance', method: 'POST', path: '/api/fenetre/close', status_code: fr.status, message: `Fenêtres clôturées : ${fenetreCloseResult?.processed ?? '?'} mail(s) questionnaire envoyé(s)`, details: fenetreCloseResult });
           } catch(e) {
             console.error('[cron-relance] fenetre-close error:', e.message);
