@@ -121,3 +121,7 @@ Thumbs.db
 audit/.env.audit
 audit/audit-reports/
 audit/node_modules/
+
+# Sauvegardes datées de fichiers avant modification (ex. admin/dashboard-admin.html) —
+# gardées localement pour revenir en arrière si besoin, jamais commitées.
+outputs/
