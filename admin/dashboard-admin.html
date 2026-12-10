@@ -1985,20 +1985,13 @@
                 <p class="text-light-gold/50 text-sm mt-1">Choisis un fournisseur, configure ses options, et vois tout de suite si tu peux lancer 1000 ou 2000 exemplaires.</p>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5" id="planScenarioTabs">
-                <div onclick="setPlanScenario('wjpc')" data-scenario="wjpc" class="plan-scenario-card cursor-pointer rounded-2xl border border-gold/15 p-5 transition hover:border-gold/30">
-                    <div class="flex items-center gap-3 mb-2">
-                        <div class="w-10 h-10 rounded-lg bg-gold/10 flex items-center justify-center shrink-0"><i class="fas fa-ship text-gold"></i></div>
-                        <h4 class="cormorant text-lg font-bold text-gold">WJPC</h4>
-                    </div>
-                    <p class="text-light-gold/50 text-xs">EXW Dongguan + fret mer (devis du 10/11). Livret N&amp;B/couleur, jeton, DDP ou non.</p>
-                </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5" id="planScenarioTabs">
                 <div onclick="setPlanScenario('whatz')" data-scenario="whatz" class="plan-scenario-card cursor-pointer rounded-2xl border border-gold/15 p-5 transition hover:border-gold/30">
                     <div class="flex items-center gap-3 mb-2">
                         <div class="w-10 h-10 rounded-lg bg-gold/10 flex items-center justify-center shrink-0"><i class="fas fa-box-open text-gold"></i></div>
-                        <h4 class="cormorant text-lg font-bold text-gold">Whatz Games</h4>
+                        <h4 class="cormorant text-lg font-bold text-gold">Whatz Games <span class="text-green-400/80 text-xs font-normal">(retenu)</span></h4>
                     </div>
-                    <p class="text-light-gold/50 text-xs">FOB Shanghai, fret + douane/TVA à ajouter. Devis du 06/11 avec options retenues (détail ligne par ligne).</p>
+                    <p class="text-light-gold/50 text-xs">FOB Shanghai, fret + douane/TVA à ajouter. Devis du 30/11, noir EVA + velours (détail dans "Devis &amp; comparateur").</p>
                 </div>
                 <div onclick="setPlanScenario('manual')" data-scenario="manual" class="plan-scenario-card cursor-pointer rounded-2xl border border-gold/15 p-5 transition hover:border-gold/30">
                     <div class="flex items-center gap-3 mb-2">
@@ -2008,6 +2001,7 @@
                     <p class="text-light-gold/50 text-xs">Compose ton propre scénario en cochant des devis dans l'onglet "Devis fournisseurs".</p>
                 </div>
             </div>
+            <p class="text-light-gold/30 text-xs mb-5">WJPC (Becky / Yahong) n'est plus un scénario actif ici — fournisseur non retenu, conservé en archive repliée dans l'onglet <a href="#" onclick="event.preventDefault(); goToConfigureSupplier('wjpc')" class="text-gold/60 underline">Devis &amp; comparateur</a>.</p>
 
             <div id="planWjpcOptions" class="hidden bg-[rgba(5,20,40,0.6)] rounded-2xl border border-gold/30 p-4 mb-5 flex items-center justify-between flex-wrap gap-3">
                 <div><span class="text-gold/70 text-xs font-semibold uppercase tracking-wider mr-2">Options WJPC actuelles</span><span id="planWjpcConfigSummary" class="text-light-gold/70 text-sm">—</span></div>
@@ -2064,15 +2058,17 @@
             <!-- ── Whatz Games ── -->
             <div id="devisWhatzCard" class="bg-[rgba(5,20,40,0.6)] rounded-2xl border border-gold/30 p-5 mb-6">
                 <div class="flex items-center justify-between mb-2 flex-wrap gap-3">
-                    <h4 class="cormorant text-lg font-bold text-gold">Whatz Games — FOB Shanghai + fret + douane/TVA</h4>
+                    <h4 class="cormorant text-lg font-bold text-gold">Whatz Games — FOB Shanghai + fret + douane/TVA <span class="text-green-400/80 text-xs font-normal">(fournisseur retenu)</span></h4>
                     <select id="calcWhatzConfig" onchange="onCalcConfigChange()" class="bg-[rgba(5,20,40,0.8)] border border-gold/30 rounded-lg px-3 py-1.5 text-sm text-light-gold outline-none focus:border-gold/50">
-                        <option value="nov">Devis 06/11/2026 — options retenues (tranche or, dorure boîte)</option>
+                        <option value="dec30">Devis 30/11/2026 — noir EVA + velours (retenu)</option>
+                        <option value="nov">Ancien devis 06/11/2026 — options retenues (tranche or, dorure boîte)</option>
                         <option value="option1">Ancien devis 06/08 — Option 1 (boîte télescopique)</option>
                         <option value="standard">Ancien devis 06/08 — Option 3 (standard)</option>
                         <option value="blackedge">Ancien devis 06/08 — Option 3 (black edge)</option>
                     </select>
                 </div>
-                <p class="text-light-gold/40 text-xs mb-1">Contrairement à WJPC, Whatz ne cote que le prix départ usine (FOB Shanghai) : le transport Shanghai → France n'est pas inclus. La ligne "Fret international" ci-dessous est une estimation modifiable (pas un devis transitaire confirmé) — remplace les valeurs par défaut dès que tu as un vrai devis de transport, elles se gardent automatiquement.</p>
+                <p class="text-light-gold/50 text-xs mb-1">Contacts Whatz Games : Yolanda Yao, Helen, Guillaume — voir fiche fournisseur dans Contacts &gt; Fournisseurs.</p>
+                <p class="text-light-gold/40 text-xs mb-1">Contrairement à WJPC (archivé plus bas, non retenu), Whatz ne cote que le prix départ usine (FOB Shanghai) : le transport Shanghai → France n'est pas inclus. La ligne "Fret international" ci-dessous est une estimation modifiable (pas un devis transitaire confirmé) — remplace les valeurs par défaut dès que tu as un vrai devis de transport, elles se gardent automatiquement.</p>
                 <p class="text-light-gold/40 text-xs mb-3">Pour demander un devis à un transporteur (onglet Contacts &gt; Fournisseurs, filtre "Transporteurs") : poids de référence <strong class="text-light-gold/60">785 g/exemplaire</strong>, conditionné par <strong class="text-light-gold/60">cartons de 6</strong> (Whatz Games) — <span id="calcWhatzWeightInfo" class="text-light-gold/60">—</span></p>
                 <p id="calcWhatzConfigLabel" class="text-gold/60 text-xs mb-2 font-semibold">—</p>
                 <div class="overflow-x-auto">
@@ -2090,8 +2086,8 @@
                     </table>
                 </div>
                 <div id="calcWhatzLinesWrap" class="mt-6">
-                    <h5 class="cormorant text-base font-bold text-gold mb-1">Détail ligne par ligne — devis Whatz du 06/11/2026 (prix par set, FOB Shanghai, en $)</h5>
-                    <p class="text-light-gold/40 text-xs mb-2">À comparer avec le PDF du devis avant de signer. Chaque ligne est recalculée, la somme doit retrouver le total du devis de base + l'écart des options.</p>
+                    <h5 class="cormorant text-base font-bold text-gold mb-1">Détail — devis Whatz (prix par set, FOB Shanghai, en $)</h5>
+                    <p class="text-light-gold/40 text-xs mb-2">À comparer avec le PDF du devis avant de signer. Pour le devis du 06/11, chaque ligne est recalculée et doit retrouver le total du devis de base + l'écart des options.</p>
                     <div class="overflow-x-auto">
                         <table class="w-full text-sm" id="calcWhatzLinesTable">
                             <thead>
@@ -2122,65 +2118,134 @@
                             <tbody class="text-light-gold/80" id="calcWhatzPayTbody"></tbody>
                         </table>
                     </div>
-                    <p class="text-light-gold/30 text-xs mt-2">Conditions du devis : outillage payé à 100 % avant démarrage, 30 % à la commande, 70 % avant libération ; fabrication 45-55 jours après validation du prototype ; devis valable 6 mois ; palette +50 $ / palette, envoi fractionné +150 $, production en plus ≈ +1 % (« overs ») ; test labo et courrier non inclus.</p>
-                </div>
-                <p class="text-light-gold/30 text-xs mt-3">⚠️ À vérifier avant de signer : (1) jeton — design validé par Helen le 10/11 (face A fond argent + triangle or, liseré et tranche or ; face B fond or + rond argent) mais PRIX du nouveau design non reçu ; la ligne W07 reprend le prix du devis (0,60 $ + 150 $ d'outillage) ; (2) embossage et vernis sélectif sur la face avant : non chiffrés ; (3) cartes Cosmos : le devis écrit « dorure 1 face » — à faire confirmer = verso seulement ; (4) le fret est une estimation, pas un devis transitaire.</p>
-            </div>
-
-            <!-- ── WJPC ── -->
-            <div id="devisWjpcCard" class="bg-[rgba(5,20,40,0.6)] rounded-2xl border border-gold/30 p-5 mb-6">
-                <div class="flex items-center justify-between mb-2 flex-wrap gap-3">
-                    <h4 class="cormorant text-lg font-bold text-gold">WJPC — EXW Dongguan + fret (devis du 10/11/2026)</h4>
-                    <div class="flex items-center gap-4 flex-wrap">
-                        <label class="flex items-center gap-2 text-sm text-light-gold/70 cursor-pointer">
-                            <input type="checkbox" id="calcWjpcColor" onchange="onCalcConfigChange()" class="accent-gold"> Livret couleur (CMYK)
-                        </label>
-                        <label class="flex items-center gap-2 text-sm text-light-gold/70 cursor-pointer">
-                            <input type="checkbox" id="calcWjpcTokenExtra" onchange="onCalcConfigChange()" class="accent-gold"> Jeton en plus (0,82 / 0,80 $ + moule 60 $)
-                        </label>
-                        <label class="flex items-center gap-2 text-sm text-light-gold/70 cursor-pointer">
-                            <input type="checkbox" id="calcWjpcDdp" onchange="onCalcConfigChange()" class="accent-gold"> Fret = DDP (droits + TVA déjà inclus)
-                        </label>
-                        <select id="calcWjpcShipping" onchange="onCalcConfigChange()" class="bg-[rgba(5,20,40,0.8)] border border-gold/30 rounded-lg px-3 py-1.5 text-sm text-light-gold outline-none focus:border-gold/50">
-                            <option value="sea">Bateau (50-60j)</option>
-                            <option value="fast">Bateau rapide (40-45j)</option>
+                    <div class="flex items-center gap-2 mt-3 text-xs">
+                        <label class="text-light-gold/50">Surplus de production ≈ +1 % (« overs ») :</label>
+                        <select id="calcWhatzSurplusDecision" onchange="onCalcConfigChange()" class="bg-[rgba(5,20,40,0.8)] border border-gold/30 rounded-lg px-2 py-1 text-xs text-light-gold outline-none focus:border-gold/50">
+                            <option value="a_decider">À décider</option>
+                            <option value="accepte">Accepté</option>
+                            <option value="refuse">Non accepté</option>
                         </select>
                     </div>
+                    <p class="text-light-gold/30 text-xs mt-2">Conditions du devis du 30/11 : outillage jeton payé à 100 % d'avance, 30 % à la commande, 70 % avant libération du connaissement (telex release) ; 10 à 30 jeux de composants de remplacement offerts ; test labo non inclus ; marquages (code-barres/ISBN) à la charge du client ; devis valable 6 mois ; palette +50 $ / palette, envoi fractionné +150 $.</p>
                 </div>
-                <p id="calcWjpcConfigLabel" class="text-gold/60 text-xs mb-2 font-semibold">—</p>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-sm" id="calcWjpcTable">
-                        <thead>
-                            <tr class="text-left text-gold/70 text-xs uppercase tracking-wider">
-                                <th class="py-2 pr-4">Quantité</th>
-                                <th class="py-2 pr-4 text-right">1000</th>
-                                <th class="py-2 pr-4 text-right">2000</th>
-                                <th class="py-2 pr-4 text-right">3000</th>
-                                <th class="py-2 pr-4 text-right">5000</th>
-                            </tr>
-                        </thead>
-                        <tbody class="text-light-gold/80" id="calcWjpcTbody"></tbody>
-                    </table>
-                </div>
-                <p class="text-light-gold/30 text-xs mt-3">⚠️ Points flous du devis de Becky : calage EVA NOIR (le bleu est une commande à part, non chiffrée) ; le jeton est-il dans le prix du set ou en plus (case ci-dessus) ; fret « DDP » ou non (droits + TVA) ; le jeton coté est l'ancien design (tout or + rond argent), pas la face A fond argent ; jeton non coté à 3000/5000. Demande de meilleur prix envoyée le 11/11 (EVA bleu, livret 4C, jeton inclus, DDP France). Si elle ne passe pas sous ~12 € / set tout compris à 1000 ex., Whatz reste moins cher.</p>
+                <p class="text-light-gold/30 text-xs mt-3">⚠️ À vérifier avant de signer : (1) jeton — pièce unique en alliage de zinc Ø30×3 mm, placage double ton (or antique + argent poli), prix 0,60/0,58/0,57/0,56 $ confirmé par le devis mais <strong class="text-orange-400/80">pas encore par écrit</strong> — demander une confirmation écrite du prix et un devis mis à jour ; (2) embossage et vernis sélectif sur la face avant : non chiffrés ; (3) le fret est une estimation (voir Colisage &amp; logistique ci-dessous pour les chiffres à transmettre à un transitaire), pas un devis transporteur confirmé.</p>
             </div>
 
-            <!-- ── Prototype ── -->
-            <div class="bg-[rgba(5,20,40,0.6)] rounded-2xl border border-gold/30 p-5">
-                <h4 class="cormorant text-lg font-bold text-gold mb-3">Prototype complet (paiement unique, hors commande principale)</h4>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+            <!-- ── Colisage & logistique (devis du 30/11) ── -->
+            <div class="bg-[rgba(5,20,40,0.6)] rounded-2xl border border-gold/30 p-5 mb-6">
+                <h4 class="cormorant text-lg font-bold text-gold mb-2"><i class="fas fa-box mr-2"></i>Colisage &amp; logistique</h4>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm mb-4">
                     <div class="bg-[rgba(5,20,40,0.5)] border border-gold/15 rounded-xl p-4">
+                        <div class="text-light-gold/50 text-xs mb-1">Boîte</div>
+                        <div class="text-light-gold/80 font-semibold" id="calcBoxDims">—</div>
+                        <div class="text-light-gold/40 text-xs mt-1" id="calcBoxPaper">—</div>
+                    </div>
+                    <div class="bg-[rgba(5,20,40,0.5)] border border-gold/15 rounded-xl p-4">
+                        <div class="text-light-gold/50 text-xs mb-1">Packing list pour 1 000 jeux</div>
+                        <div class="text-light-gold/80" id="calcPacking1000">—</div>
+                    </div>
+                </div>
+                <div class="bg-orange-500/10 border border-orange-400/30 rounded-xl p-4 text-xs text-light-gold/70 leading-relaxed">
+                    <p class="text-orange-400/90 font-semibold mb-1"><i class="fas fa-truck mr-1"></i>Devis transporteur à demander</p>
+                    <p id="calcFreightQuoteNote">—</p>
+                </div>
+            </div>
+
+            <!-- ── Facture prototype/outillage Whatz ── -->
+            <div class="bg-[rgba(5,20,40,0.6)] rounded-2xl border border-gold/30 p-5 mb-6">
+                <h4 class="cormorant text-lg font-bold text-gold mb-2"><i class="fas fa-file-invoice mr-2"></i>Facture <span id="calcInvoiceRef">—</span></h4>
+                <div class="flex items-center gap-3 flex-wrap mb-3">
+                    <label class="flex items-center gap-2 text-sm text-light-gold/70 cursor-pointer">
+                        <input type="checkbox" id="whatzInvoicePaid" onchange="onWhatzInvoiceStatusChange()" class="accent-gold"> Facture payée
+                    </label>
+                    <div id="whatzInvoicePaidDateWrap" class="hidden flex items-center gap-2">
+                        <label class="text-light-gold/50 text-xs">Date du virement</label>
+                        <input id="whatzInvoicePaidDate" type="date" onchange="onWhatzInvoiceStatusChange()" class="bg-[rgba(5,20,40,0.8)] border border-gold/30 rounded-lg px-2 py-1 text-xs text-light-gold outline-none focus:border-gold/50">
+                    </div>
+                    <span id="whatzInvoiceStatusBadge" class="text-sm">—</span>
+                </div>
+                <div class="mb-3">
+                    <label class="text-light-gold/60 text-xs block mb-1">Référence du justificatif de virement (lien Drive, capture jointe à l'email…) — Whatz ne lance rien sans ce justificatif</label>
+                    <input id="whatzInvoiceProofRef" type="text" onchange="onWhatzInvoiceStatusChange()" placeholder="Ex. : capture jointe à l'email du 05/12, ou lien Drive"
+                        class="w-full bg-[rgba(5,20,40,0.8)] border border-gold/30 rounded-lg px-3 py-2 text-sm text-light-gold placeholder:text-gold/25 outline-none focus:border-gold/50">
+                    <p class="text-light-gold/25 text-xs mt-1">Pas de téléversement de fichier ici (aucun stockage côté serveur branché pour ça) — juste une référence pour te rappeler où retrouver le justificatif.</p>
+                </div>
+            </div>
+
+            <!-- ── Fichiers d'impression (face avant du coffret) ── -->
+            <div class="bg-[rgba(5,20,40,0.6)] rounded-2xl border border-gold/30 p-5 mb-6">
+                <h4 class="cormorant text-lg font-bold text-gold mb-2"><i class="fas fa-print mr-2"></i>Fichiers d'impression — face avant du coffret</h4>
+                <p class="text-light-gold/50 text-xs mb-3">Dossier « Envoi Whatz 2026-12-03 » : 4 PDF (artwork, hot gold foil, embossing, spot UV) + jeton vectoriel + rapport de contrôle prépresse.</p>
+                <div class="bg-orange-500/10 border border-orange-400/30 rounded-xl px-4 py-3 mb-4">
+                    <p class="text-orange-400/90 font-semibold text-sm"><i class="fas fa-circle-info mr-1"></i>Verdict B : utilisable pour revue technique et épreuve, pas encore pour la production.</p>
+                </div>
+                <p class="text-light-gold/50 text-xs mb-2 font-semibold">Points bloquants avant production :</p>
+                <div id="prepressChecklist" class="space-y-2"></div>
+            </div>
+
+            <!-- ── Prototype (Whatz) ── -->
+            <div class="bg-[rgba(5,20,40,0.6)] rounded-2xl border border-gold/30 p-5 mb-6">
+                <h4 class="cormorant text-lg font-bold text-gold mb-3">Prototype (paiement unique, hors commande principale)</h4>
+                <div class="bg-[rgba(5,20,40,0.5)] border border-gold/15 rounded-xl p-4 text-sm max-w-md">
+                    <div class="text-light-gold/50 text-xs mb-1">Whatz Games (Helen) — échantillon imprimé numérique</div>
+                    <div class="text-gold text-lg font-bold" id="calcWhatzProtoTotal">—</div>
+                    <div class="text-light-gold/30 text-xs mt-1" id="calcWhatzProtoDetail">330$ échantillon + ~100$ port (variable selon poids du colis)</div>
+                </div>
+            </div>
+
+            <!-- ── Archive : WJPC, non retenu (Becky / WJPC / Yahong) — conservé pour historique,
+                 hors des calculs et comparatifs actifs. Replié par défaut ; <details> garde son
+                 contenu dans le DOM (donc les id= ci-dessous restent valides pour le JS existant)
+                 même fermé, seul l'affichage est masqué. ── -->
+            <details id="devisWjpcArchive" class="bg-[rgba(5,20,40,0.4)] rounded-2xl border border-gold/15 p-5">
+                <summary class="cursor-pointer text-light-gold/50 text-sm font-semibold select-none">
+                    <i class="fas fa-box-archive mr-2"></i>Archive — WJPC (Becky / Yahong), fournisseur non retenu
+                </summary>
+                <div class="mt-4">
+                    <p class="text-light-gold/40 text-xs mb-4">Conservé pour historique uniquement : ne fait plus partie du Plan de fabrication actif ni des comparatifs par défaut. Toujours configurable depuis « Devis manuels » ou en cliquant « Configurer » sur un plan WJPC déjà enregistré.</p>
+                    <div id="devisWjpcCard" class="bg-[rgba(5,20,40,0.6)] rounded-2xl border border-gold/30 p-5 mb-6">
+                        <div class="flex items-center justify-between mb-2 flex-wrap gap-3">
+                            <h4 class="cormorant text-lg font-bold text-gold">WJPC — EXW Dongguan + fret (devis du 10/11/2026)</h4>
+                            <div class="flex items-center gap-4 flex-wrap">
+                                <label class="flex items-center gap-2 text-sm text-light-gold/70 cursor-pointer">
+                                    <input type="checkbox" id="calcWjpcColor" onchange="onCalcConfigChange()" class="accent-gold"> Livret couleur (CMYK)
+                                </label>
+                                <label class="flex items-center gap-2 text-sm text-light-gold/70 cursor-pointer">
+                                    <input type="checkbox" id="calcWjpcTokenExtra" onchange="onCalcConfigChange()" class="accent-gold"> Jeton en plus (0,82 / 0,80 $ + moule 60 $)
+                                </label>
+                                <label class="flex items-center gap-2 text-sm text-light-gold/70 cursor-pointer">
+                                    <input type="checkbox" id="calcWjpcDdp" onchange="onCalcConfigChange()" class="accent-gold"> Fret = DDP (droits + TVA déjà inclus)
+                                </label>
+                                <select id="calcWjpcShipping" onchange="onCalcConfigChange()" class="bg-[rgba(5,20,40,0.8)] border border-gold/30 rounded-lg px-3 py-1.5 text-sm text-light-gold outline-none focus:border-gold/50">
+                                    <option value="sea">Bateau (50-60j)</option>
+                                    <option value="fast">Bateau rapide (40-45j)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <p id="calcWjpcConfigLabel" class="text-gold/60 text-xs mb-2 font-semibold">—</p>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm" id="calcWjpcTable">
+                                <thead>
+                                    <tr class="text-left text-gold/70 text-xs uppercase tracking-wider">
+                                        <th class="py-2 pr-4">Quantité</th>
+                                        <th class="py-2 pr-4 text-right">1000</th>
+                                        <th class="py-2 pr-4 text-right">2000</th>
+                                        <th class="py-2 pr-4 text-right">3000</th>
+                                        <th class="py-2 pr-4 text-right">5000</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="text-light-gold/80" id="calcWjpcTbody"></tbody>
+                            </table>
+                        </div>
+                        <p class="text-light-gold/30 text-xs mt-3">⚠️ Points flous du devis de Becky : calage EVA NOIR (le bleu est une commande à part, non chiffrée) ; le jeton est-il dans le prix du set ou en plus (case ci-dessus) ; fret « DDP » ou non (droits + TVA) ; le jeton coté est l'ancien design (tout or + rond argent), pas la face A fond argent ; jeton non coté à 3000/5000. Demande de meilleur prix envoyée le 11/11 (EVA bleu, livret 4C, jeton inclus, DDP France). Si elle ne passe pas sous ~12 € / set tout compris à 1000 ex., Whatz reste moins cher.</p>
+                    </div>
+                    <div class="bg-[rgba(5,20,40,0.5)] border border-gold/15 rounded-xl p-4 text-sm max-w-md">
                         <div class="text-light-gold/50 text-xs mb-1">WJPC (Becky) — échantillon imprimé numérique, port inclus (devis du 10/11)</div>
                         <div class="text-gold text-lg font-bold" id="calcWjpcProtoTotal">—</div>
                         <div class="text-light-gold/30 text-xs mt-1">750 $ tout compris, pas d'acompte annoncé</div>
                     </div>
-                    <div class="bg-[rgba(5,20,40,0.5)] border border-gold/15 rounded-xl p-4">
-                        <div class="text-light-gold/50 text-xs mb-1">Whatz Games (Helen) — échantillon imprimé numérique</div>
-                        <div class="text-gold text-lg font-bold" id="calcWhatzProtoTotal">—</div>
-                        <div class="text-light-gold/30 text-xs mt-1" id="calcWhatzProtoDetail">330$ échantillon + ~100$ port (variable selon poids du colis)</div>
-                    </div>
                 </div>
-            </div>
+            </details>
         </section>
 
         <section class="mb-10">
@@ -6676,6 +6741,10 @@
             showQuotesSubTab('devis');
             const cardId = scenario === 'wjpc' ? 'devisWjpcCard' : 'devisWhatzCard';
             setTimeout(() => {
+                // WJPC vit désormais dans l'archive repliée <details id="devisWjpcArchive"> : il
+                // faut l'ouvrir avant de centrer la carte, sinon un <details> fermé masque son
+                // contenu (scrollIntoView ne force pas l'ouverture tout seul).
+                if (scenario === 'wjpc') document.getElementById('devisWjpcArchive')?.setAttribute('open', '');
                 document.getElementById(cardId)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }, 50);
         }
@@ -6870,7 +6939,7 @@
         // devis (pas de détail fabrication/extra FOB en USD séparé comme pour l'Option 3) —
         // valeur fixe, non recalculée par le taux de change.
         const WHATZ_OPTION1_FOB_EUR_FIXED = { 1000: 5.44, 2000: 4.06, 3000: 3.58, 5000: 3.28 };
-        const WHATZ_CONFIG_LABELS = { nov: 'Devis 06/11/2026 — options retenues (tranche or, dorure boîte)', option1: 'Ancien devis 06/08 — Option 1 (boîte télescopique)', standard: 'Ancien devis 06/08 — Option 3 (standard)', blackedge: 'Ancien devis 06/08 — Option 3 (black edge)' };
+        const WHATZ_CONFIG_LABELS = { dec30: 'Devis 30/11/2026 — noir EVA + velours (retenu)', nov: 'Ancien devis 06/11/2026 — options retenues (tranche or, dorure boîte)', option1: 'Ancien devis 06/08 — Option 1 (boîte télescopique)', standard: 'Ancien devis 06/08 — Option 3 (standard)', blackedge: 'Ancien devis 06/08 — Option 3 (black edge)' };
         // ── Devis Whatz du 06/11/2026 (« Oradia - Oradia 11-6-26 DN 04.pdf ») — ligne par ligne, prix/set en USD FOB Shanghai.
         // `usd` = ligne retenue (avec l'option choisie quand il y en a une) ; `base` = prix du devis de base sans l'option.
         // Le total de chaque quantité est recalculé (jamais recopié) et doit retrouver 8,31 / 6,71 / 6,16 / 5,78 $.
@@ -6887,6 +6956,33 @@
         ];
         const WHATZ_NOV_BASE_TOTAL_USD = { 1000: 7.33, 2000: 5.72, 3000: 5.18, 5000: 4.82 }; // total FOB imprimé sur le devis de base (contrôle)
         function whatzNovFabUsd(qty) { return round2(WHATZ_NOV_LINES.reduce((s, l) => s + l.usd[qty], 0)); }
+
+        // ── Devis Whatz du 30/11/2026 — option retenue : boîte noir EVA + velours. Contrairement
+        // au devis du 06/11, le détail ligne par ligne (boîte/cartes/livret/EVA…) n'a pas été
+        // fourni séparément : seul le total FOB par set est connu, le jeton restant la seule
+        // ligne chiffrée à part (même prix que le 06/11, voir WHATZ_TOKEN_UNIT_USD ci-dessous).
+        const WHATZ_DEC_FOB_TOTAL_USD = { 1000: 8.65, 2000: 7.00, 3000: 6.44, 5000: 6.04 };
+        // Jeton zinc Ø30×3 mm, pièce UNIQUE à placage double ton (or antique + argent poli),
+        // outillage 150 $ inclus dans la facture OR-WG20261111. Prix inchangé depuis le 06/11.
+        // Un ancien prix de 0,84 $/jeton (conception en deux pièces collées) est obsolète et ne
+        // doit plus être utilisé nulle part dans ce fichier.
+        const WHATZ_TOKEN_UNIT_USD = { 1000: 0.60, 2000: 0.58, 3000: 0.57, 5000: 0.56 };
+        // Conditions du devis du 30/11 : 10 à 30 jeux de composants de remplacement offerts
+        // (pas de prix associé), test labo et marquages (code-barres/ISBN) non inclus/à la
+        // charge du client — affichés en texte, pas de variable de calcul nécessaire.
+
+        // ── Colisage (devis du 30/11) — boîte et packing list pour 1000 sets.
+        const ORACLE_BOX_MM = '223 × 161,5 × 61 mm';
+        const ORACLE_BOX_PAPER = 'Papier 200 g, pelliculage mat';
+        const WHATZ_PACKING_1000 = {
+            cartons: 167, perCarton: 6, cartonDims: '38,4 × 24 × 19 cm', cartonKg: 6.09,
+            grossKg: 1015, cbm: 2.92, cbmWithPallets: 3.55, pallets: '2 palettes 120×100 cm'
+        };
+
+        // ── Facture prototype/outillage OR-WG20261111 — statut de paiement persisté (voir
+        // WHATZ_INVOICE_PAID_KEY plus bas), car Whatz ne lance rien sans justificatif de virement.
+        const WHATZ_INVOICE_REF = 'OR-WG20261111';
+
         const WHATZ_TOOLING_USD = 150.00;
         const WHATZ_PROTO_DEPOSIT_USD = 500.00; // facture OR-WG20261111 du 11/11/2026 : déduit du solde si production, non remboursé sinon
         const WHATZ_DEPOSIT_PCT = 0.30;        // 30 % à la commande, 70 % avant libération du connaissement (telex release)
@@ -6896,6 +6992,11 @@
         // dépend du poids final du colis — pas un montant ferme.
         const WHATZ_PROTO_FAB_USD = 330.00;
         const WHATZ_PROTO_SHIP_USD_APPROX = 100.00;
+        // Total de la facture OR-WG20261111 (1 080 $) — jamais recopié en dur : recalculé à
+        // partir des 4 lignes qui le composent (échantillon + port + acompte + outillage jeton).
+        // Pas de round2 ici : round2 n'est défini que plus bas, et ces 4 montants sont des
+        // dollars entiers (330+100+500+150), aucun arrondi flottant possible sur leur somme.
+        const WHATZ_INVOICE_TOTAL_USD = WHATZ_PROTO_FAB_USD + WHATZ_PROTO_SHIP_USD_APPROX + WHATZ_PROTO_DEPOSIT_USD + WHATZ_TOOLING_USD;
         // Poids/conditionnement de référence pour demander un devis transitaire (Whatz Games).
         const ORACLE_WEIGHT_KG = 0.785;
         const ORACLE_UNITS_PER_CARTON = 6;
@@ -6907,7 +7008,9 @@
         const WJPC_SEA_USD           = { 1000: 1620, 2000: 3090, 3000: 4430, 5000: 7300 };   // 50-60 jours
         const WJPC_FAST_USD          = { 1000: 2090, 2000: 4020, 3000: 5980, 5000: 9640 };   // 40-45 jours
         const ISBN_EUR = 45.00;
-        const FREIGHT_INTL_EUR_DEFAULT = { 1000: 500, 2000: 1000, 3000: 1500, 5000: 2500 };
+        // Estimation du devis du 30/11/2026 — pas un devis transporteur confirmé (voir
+        // WHATZ_PACKING_1000 ci-dessus pour les chiffres à transmettre à un transitaire).
+        const FREIGHT_INTL_EUR_DEFAULT = { 1000: 1400, 2000: 2700, 3000: 3800, 5000: 6300 };
         const DOUANE_RATE = 0.027;
         const TVA_RATE = 0.20;
         const CALC_QUANTITIES = [1000, 2000, 3000, 5000];
@@ -6918,12 +7021,29 @@
 
         function getCalcRate() { return parseFloat(document.getElementById('calcExchangeRate').value) || CALC_RATE_USD_EUR_SOURCE; }
 
+        // Prix FOB total par set en $ — sert uniquement au calendrier de paiement (générique
+        // à toute config, pas seulement 'nov' comme avant). Reproduit exactement la formule
+        // déjà utilisée pour 'nov' (somme arrondie en $, pas en €) : ne sert jamais au calcul
+        // du coût EUR lui-même, pour ne pas changer l'arrondi déjà affiché par computeWhatzTotal.
+        function whatzFobTotalUsd(config, qty) {
+            if (config === 'option1') return null; // déjà fixé en €, pas de total $ équivalent
+            if (config === 'dec30') return WHATZ_DEC_FOB_TOTAL_USD[qty]; // déjà le total, rien à ajouter
+            const fabUsd = config === 'nov' ? whatzNovFabUsd(qty) : (config === 'blackedge' ? WHATZ_FAB_BLACKEDGE_USD[qty] : WHATZ_FAB_STANDARD_USD[qty]);
+            return round2(fabUsd + WHATZ_EXTRA_FOB_USD[qty]);
+        }
+
         function computeWhatzTotal(qty, config, freightOverride) {
             const rate = getCalcRate();
             let fobPc;
             if (config === 'option1') {
                 fobPc = WHATZ_OPTION1_FOB_EUR_FIXED[qty]; // déjà en euros, pas de détail USD fourni
+            } else if (config === 'dec30') {
+                fobPc = round2(WHATZ_DEC_FOB_TOTAL_USD[qty] * rate); // total déjà complet, rien à ajouter
             } else {
+                // Inchangé par rapport à l'ancien code (nov/standard/blackedge) : arrondi fab et
+                // extra séparément en € puis somme — ordre d'arrondi à ne pas changer, il
+                // modifierait silencieusement des totaux déjà affichés (vérifié : arrondir la
+                // somme en $ d'abord donne 4,99 au lieu de 4,98 pour nov/5000, par exemple).
                 const fabUsd = config === 'nov' ? whatzNovFabUsd(qty) : (config === 'blackedge' ? WHATZ_FAB_BLACKEDGE_USD[qty] : WHATZ_FAB_STANDARD_USD[qty]);
                 const fabEurPc = round2(fabUsd * rate);
                 const extraEurPc = round2(WHATZ_EXTRA_FOB_USD[qty] * rate);
@@ -6961,13 +7081,14 @@
             return { exwEur, shipEur, taxEur, total, unitCost: round2(total / qty) };
         }
 
-        const CALC_CONFIG_KEY = 'oradia_admin_cost_calc_v2'; // v2 : nouveaux devis du 06/11 (Whatz) et 10/11 (WJPC), anciens réglages ignorés
+        const CALC_CONFIG_KEY = 'oradia_admin_cost_calc_v3'; // v3 : devis Whatz du 30/11 (noir EVA + velours, retenu par défaut), décision sur le surplus de production +1 % ; WJPC archivé (hors calculs actifs mais conservé, voir devisWjpcArchive) ; anciens réglages (v2) ignorés
         function saveCalcConfig() {
             try {
                 localStorage.setItem(CALC_CONFIG_KEY, JSON.stringify({
                     rate: document.getElementById('calcExchangeRate').value,
                     rateDate: document.getElementById('calcExchangeRateDate').value,
                     whatzConfig: document.getElementById('calcWhatzConfig').value,
+                    surplusDecision: document.getElementById('calcWhatzSurplusDecision')?.value || 'a_decider',
                     wjpcColor: document.getElementById('calcWjpcColor').checked,
                     wjpcShipping: document.getElementById('calcWjpcShipping').value,
                     wjpcTokenExtra: document.getElementById('calcWjpcTokenExtra').checked,
@@ -6999,11 +7120,15 @@
             const saved = loadCalcConfig();
             document.getElementById('calcExchangeRate').value = saved?.rate || CALC_RATE_USD_EUR_SOURCE;
             document.getElementById('calcExchangeRateDate').value = saved?.rateDate || CALC_RATE_DATE_SOURCE;
-            document.getElementById('calcWhatzConfig').value = saved?.whatzConfig || 'nov';
+            document.getElementById('calcWhatzConfig').value = saved?.whatzConfig || 'dec30';
             document.getElementById('calcWjpcColor').checked = saved?.wjpcColor ?? true; // livret couleur = la config retenue
             document.getElementById('calcWjpcShipping').value = saved?.wjpcShipping || 'sea';
             document.getElementById('calcWjpcTokenExtra').checked = saved?.wjpcTokenExtra || false;
             document.getElementById('calcWjpcDdp').checked = saved?.wjpcDdp || false;
+            const surplusEl = document.getElementById('calcWhatzSurplusDecision');
+            if (surplusEl) surplusEl.value = saved?.surplusDecision || 'a_decider';
+            initWhatzInvoiceStatus();
+            renderPrepressChecklist();
             renderCostCalculator();
         }
 
@@ -7044,6 +7169,25 @@
                 }).join(' · ');
             }
 
+            // Colisage & logistique — données statiques du devis du 30/11, pas besoin de
+            // recalcul (ni taux de change, ni quantité variable) : affichées une fois ici.
+            const boxDimsEl = document.getElementById('calcBoxDims');
+            if (boxDimsEl) boxDimsEl.textContent = ORACLE_BOX_MM;
+            const boxPaperEl = document.getElementById('calcBoxPaper');
+            if (boxPaperEl) boxPaperEl.textContent = ORACLE_BOX_PAPER;
+            const packingEl = document.getElementById('calcPacking1000');
+            if (packingEl) {
+                const p = WHATZ_PACKING_1000;
+                packingEl.textContent = `${p.cartons} cartons de ${p.perCarton} jeux (${p.cartonDims}, ${p.cartonKg} kg) — ${p.grossKg} kg brut, ${p.cbm} m³ (${p.cbmWithPallets} m³ avec ${p.pallets})`;
+            }
+            const freightNoteEl = document.getElementById('calcFreightQuoteNote');
+            if (freightNoteEl) {
+                const p = WHATZ_PACKING_1000;
+                freightNoteEl.textContent = `Boîte ${ORACLE_BOX_MM}. Pour 1 000 jeux : ${p.cartons} cartons de ${p.perCarton} (${p.cartonDims}, ${p.cartonKg} kg/carton), ${p.grossKg} kg brut, ${p.cbm} m³ (${p.cbmWithPallets} m³ avec ${p.pallets}). Poids/volume des autres quantités : voir ci-dessus (poids de référence par exemplaire).`;
+            }
+            const invoiceRefEl = document.getElementById('calcInvoiceRef');
+            if (invoiceRefEl) invoiceRefEl.textContent = `${WHATZ_INVOICE_REF} — ${WHATZ_INVOICE_TOTAL_USD} $ (330 $ échantillon + 100 $ envoi + 500 $ acompte + 150 $ outillage jeton)`;
+
             const booklet = document.getElementById('calcWjpcColor').checked ? 'color' : 'bw';
             const shipping = document.getElementById('calcWjpcShipping').value === 'fast' ? 'fast' : 'sea';
             const tokenExtra = document.getElementById('calcWjpcTokenExtra').checked;
@@ -7067,12 +7211,16 @@
                 <tr><td class="py-2 pr-4 text-light-gold font-semibold">Coût unitaire</td>${wjpcRows.map(x => cell(x, r => fmtEur(r.unitCost))).join('')}</tr>
             `;
 
-            // ── Whatz : détail ligne par ligne du devis du 06/11 (visible seulement pour la config « nov ») ──
+            // ── Whatz : détail ligne par ligne (uniquement pour la config « nov », seule à
+            // fournir un détail composant par composant) + calendrier de paiement, désormais
+            // générique à toute config ayant un total $ (nov/dec30/standard/blackedge) — avant,
+            // ce calendrier ne s'affichait que pour « nov », ce qui le rendait invisible dès
+            // qu'on passait sur le devis du 30/11 (config retenue par défaut).
             const linesWrap = document.getElementById('calcWhatzLinesWrap');
             if (linesWrap) {
-                linesWrap.classList.toggle('hidden', config !== 'nov');
+                const usd = v => `${Number(v).toFixed(2).replace('.', ',')} $`;
+                linesWrap.classList.toggle('hidden', config === 'option1'); // seul cas sans total $ du tout
                 if (config === 'nov') {
-                    const usd = v => `${Number(v).toFixed(2).replace('.', ',')} $`;
                     const lineRows = WHATZ_NOV_LINES.map(l => `
                         <tr>
                             <td class="py-2 pr-4 text-gold/70 text-xs">${l.id}</td>
@@ -7080,34 +7228,127 @@
                             ${CALC_QUANTITIES.map(q => `<td class="py-2 pr-4 text-right">${usd(l.usd[q])}</td>`).join('')}
                         </tr>`).join('');
                     const extraRow = `<tr><td class="py-2 pr-4 text-gold/70 text-xs">FOB</td><td class="py-2 pr-4 text-light-gold/80">Extra FOB (frais de sortie Chine)</td>${CALC_QUANTITIES.map(q => `<td class="py-2 pr-4 text-right">${usd(WHATZ_EXTRA_FOB_USD[q])}</td>`).join('')}</tr>`;
-                    const totals = CALC_QUANTITIES.map(q => round2(whatzNovFabUsd(q) + WHATZ_EXTRA_FOB_USD[q]));
+                    const totals = CALC_QUANTITIES.map(q => whatzFobTotalUsd('nov', q));
                     const gaps = CALC_QUANTITIES.map((q, i) => round2(totals[i] - WHATZ_NOV_BASE_TOTAL_USD[q]));
                     document.getElementById('calcWhatzLinesTbody').innerHTML = lineRows + extraRow + `
                         <tr class="border-t border-gold/15"><td></td><td class="py-2 pr-4 text-gold font-semibold">TOTAL FOB / set — config. retenue</td>${totals.map(t => `<td class="py-2 pr-4 text-right text-gold font-semibold">${usd(t)}</td>`).join('')}</tr>
                         <tr><td></td><td class="py-2 pr-4 text-light-gold/40 text-xs">Total du devis de base (contrôle, sans options)</td>${CALC_QUANTITIES.map(q => `<td class="py-2 pr-4 text-right text-light-gold/40 text-xs">${usd(WHATZ_NOV_BASE_TOTAL_USD[q])}</td>`).join('')}</tr>
                         <tr><td></td><td class="py-2 pr-4 text-light-gold/40 text-xs">Écart dû aux options (tranche or ×2, dorure boîte)</td>${gaps.map(g => `<td class="py-2 pr-4 text-right text-light-gold/40 text-xs">+${usd(g)}</td>`).join('')}</tr>`;
-                    // Calendrier de paiement (production = prix FOB/set × quantité en $, converti au taux affiché)
-                    const prodUsd = totals.map((t, i) => round2(t * CALC_QUANTITIES[i]));
+                } else if (config === 'dec30') {
+                    document.getElementById('calcWhatzLinesTbody').innerHTML = `
+                        <tr><td></td><td class="py-2 pr-4 text-light-gold/60">Devis du 30/11 : pas de détail composant par composant fourni séparément (contrairement au devis du 06/11 ci-dessus en archive) — seul le total FOB par set est connu.</td>${CALC_QUANTITIES.map(q => `<td class="py-2 pr-4 text-right">${usd(WHATZ_DEC_FOB_TOTAL_USD[q])}</td>`).join('')}</tr>
+                        <tr><td></td><td class="py-2 pr-4 text-gold/70 text-xs">Jeton zinc Ø30×3 mm, double placage (ligne chiffrée à part, incluse dans le total ci-dessus)</td>${CALC_QUANTITIES.map(q => `<td class="py-2 pr-4 text-right text-xs">${usd(WHATZ_TOKEN_UNIT_USD[q])}</td>`).join('')}</tr>
+                        <tr class="border-t border-gold/15"><td></td><td class="py-2 pr-4 text-gold font-semibold">TOTAL FOB / set</td>${CALC_QUANTITIES.map(q => `<td class="py-2 pr-4 text-right text-gold font-semibold">${usd(WHATZ_DEC_FOB_TOTAL_USD[q])}</td>`).join('')}</tr>`;
+                } else if (config !== 'option1') {
+                    document.getElementById('calcWhatzLinesTbody').innerHTML = `<tr><td></td><td class="py-2 pr-4 text-light-gold/40 text-xs" colspan="5">Ancien devis du 06/08 — pas de détail ligne par ligne conservé ici.</td></tr>`;
+                }
+
+                // Calendrier de paiement — générique : production = total FOB/set ($) × quantité,
+                // converti au taux affiché. Absent pour 'option1' (pas de total $ disponible).
+                const payTbody = document.getElementById('calcWhatzPayTbody');
+                const totalsUsd = CALC_QUANTITIES.map(q => whatzFobTotalUsd(config, q));
+                if (payTbody && totalsUsd.every(t => t != null)) {
+                    const prodUsd = totalsUsd.map((t, i) => round2(t * CALC_QUANTITIES[i]));
                     const eurU = v => fmtEur(round2(v * rate));
-                    document.getElementById('calcWhatzPayTbody').innerHTML = `
+                    payTbody.innerHTML = `
                         <tr><td class="py-2 pr-4 text-light-gold/50">Avant le démarrage : outillage jeton (${WHATZ_TOOLING_USD} $)</td>${CALC_QUANTITIES.map(() => `<td class="py-2 pr-4 text-right">${eurU(WHATZ_TOOLING_USD)}</td>`).join('')}</tr>
                         <tr><td class="py-2 pr-4 text-light-gold/50">À la commande : ${Math.round(WHATZ_DEPOSIT_PCT * 100)} % de la production</td>${prodUsd.map(p => `<td class="py-2 pr-4 text-right">${eurU(p * WHATZ_DEPOSIT_PCT)}</td>`).join('')}</tr>
-                        <tr><td class="py-2 pr-4 text-light-gold/50">Avant libération : ${Math.round((1 - WHATZ_DEPOSIT_PCT) * 100)} % − acompte prototype de ${WHATZ_PROTO_DEPOSIT_USD} $</td>${prodUsd.map(p => `<td class="py-2 pr-4 text-right">${eurU(p * (1 - WHATZ_DEPOSIT_PCT) - WHATZ_PROTO_DEPOSIT_USD)}</td>`).join('')}</tr>
-                        <tr class="border-t border-gold/15"><td class="py-2 pr-4 text-gold font-semibold">Total à payer à Whatz (après les 930 $ du prototype)</td>${prodUsd.map(p => `<td class="py-2 pr-4 text-right text-gold font-semibold">${eurU(WHATZ_TOOLING_USD + p - WHATZ_PROTO_DEPOSIT_USD)}</td>`).join('')}</tr>`;
+                        <tr><td class="py-2 pr-4 text-light-gold/50">Avant libération (telex release) : ${Math.round((1 - WHATZ_DEPOSIT_PCT) * 100)} % − acompte prototype de ${WHATZ_PROTO_DEPOSIT_USD} $</td>${prodUsd.map(p => `<td class="py-2 pr-4 text-right">${eurU(p * (1 - WHATZ_DEPOSIT_PCT) - WHATZ_PROTO_DEPOSIT_USD)}</td>`).join('')}</tr>
+                        <tr class="border-t border-gold/15"><td class="py-2 pr-4 text-gold font-semibold">Total à payer à Whatz (après les ${WHATZ_INVOICE_TOTAL_USD} $ de la facture ${WHATZ_INVOICE_REF})</td>${prodUsd.map(p => `<td class="py-2 pr-4 text-right text-gold font-semibold">${eurU(WHATZ_TOOLING_USD + p - WHATZ_PROTO_DEPOSIT_USD)}</td>`).join('')}</tr>`;
+                } else if (payTbody) {
+                    payTbody.innerHTML = `<tr><td colspan="5" class="py-2 pr-4 text-light-gold/30 text-xs">Pas de total $ disponible pour cette ancienne config (prix déjà fixé en €).</td></tr>`;
                 }
             }
 
-            const protoTotalUsd = WHATZ_PROTO_FAB_USD + WHATZ_PROTO_SHIP_USD_APPROX + WHATZ_PROTO_DEPOSIT_USD;
-            document.getElementById('calcWhatzProtoTotal').textContent = `${fmtEur(round2(protoTotalUsd * rate))} (${protoTotalUsd} $)`;
-            document.getElementById('calcWhatzProtoDetail').textContent = `Facture OR-WG20261111 : ${WHATZ_PROTO_FAB_USD} $ échantillon + ${WHATZ_PROTO_SHIP_USD_APPROX} $ port (estimé) + ${WHATZ_PROTO_DEPOSIT_USD} $ d'acompte (déduit du solde si production, non remboursé sinon). Coût perdu si pas de production : ${fmtEur(round2((WHATZ_PROTO_FAB_USD + WHATZ_PROTO_SHIP_USD_APPROX) * rate))}`;
+            document.getElementById('calcWhatzProtoTotal').textContent = `${fmtEur(round2(WHATZ_INVOICE_TOTAL_USD * rate))} (${WHATZ_INVOICE_TOTAL_USD} $)`;
+            document.getElementById('calcWhatzProtoDetail').textContent = `Facture ${WHATZ_INVOICE_REF} : ${WHATZ_PROTO_FAB_USD} $ échantillon + ${WHATZ_PROTO_SHIP_USD_APPROX} $ port (estimé) + ${WHATZ_PROTO_DEPOSIT_USD} $ d'acompte (déduit du solde si production, non remboursé sinon) + ${WHATZ_TOOLING_USD} $ d'outillage jeton. Coût perdu si pas de production (hors acompte et outillage, potentiellement réutilisables) : ${fmtEur(round2((WHATZ_PROTO_FAB_USD + WHATZ_PROTO_SHIP_USD_APPROX) * rate))}`;
             document.getElementById('calcWjpcProtoTotal').textContent = fmtEur(round2(WJPC_PROTO_USD * rate));
+            renderWhatzInvoiceStatus(rate);
 
             renderPlan();
         }
 
+        // ── Statut de paiement de la facture Whatz (OR-WG20261111, 1 080 $) — Whatz ne lance
+        // rien sans justificatif de virement. Persisté en localStorage (pas de stockage de
+        // fichier côté serveur ici : seule une référence texte au justificatif est gardée,
+        // ex. un lien Drive ou "capture jointe à l'email du 03/12" — pas un vrai upload).
+        const WHATZ_INVOICE_STATUS_KEY = 'oradia_admin_whatz_invoice_v1';
+        function saveWhatzInvoiceStatus() {
+            try {
+                localStorage.setItem(WHATZ_INVOICE_STATUS_KEY, JSON.stringify({
+                    paid: document.getElementById('whatzInvoicePaid')?.checked || false,
+                    paidDate: document.getElementById('whatzInvoicePaidDate')?.value || '',
+                    proofRef: document.getElementById('whatzInvoiceProofRef')?.value || ''
+                }));
+            } catch (e) { /* pas bloquant */ }
+        }
+        function loadWhatzInvoiceStatus() {
+            try { const raw = localStorage.getItem(WHATZ_INVOICE_STATUS_KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+        }
+        function onWhatzInvoiceStatusChange() {
+            saveWhatzInvoiceStatus();
+            renderWhatzInvoiceStatus(getCalcRate());
+        }
+        function renderWhatzInvoiceStatus(rate) {
+            const badge = document.getElementById('whatzInvoiceStatusBadge');
+            const dateWrap = document.getElementById('whatzInvoicePaidDateWrap');
+            if (!badge) return;
+            const paid = document.getElementById('whatzInvoicePaid')?.checked;
+            dateWrap?.classList.toggle('hidden', !paid);
+            badge.innerHTML = paid
+                ? `<span class="text-green-400 font-semibold"><i class="fas fa-check-circle mr-1"></i>Payée</span>`
+                : `<span class="text-orange-400 font-semibold"><i class="fas fa-triangle-exclamation mr-1"></i>PAS ENCORE PAYÉE</span> <span class="text-light-gold/40">— Whatz ne lance rien sans justificatif de virement</span>`;
+        }
+        function initWhatzInvoiceStatus() {
+            const saved = loadWhatzInvoiceStatus();
+            const paidEl = document.getElementById('whatzInvoicePaid');
+            const dateEl = document.getElementById('whatzInvoicePaidDate');
+            const refEl = document.getElementById('whatzInvoiceProofRef');
+            if (paidEl) paidEl.checked = saved?.paid || false;
+            if (dateEl) dateEl.value = saved?.paidDate || '';
+            if (refEl) refEl.value = saved?.proofRef || '';
+        }
+
+        // ── Points bloquants des fichiers d'impression (dossier « Envoi Whatz 2026-12-03 »).
+        // Coché = traité ; état persisté en localStorage, pas de suivi serveur pour cette
+        // checklist ponctuelle (pas de table dédiée, hors de portée d'une simple mise à jour
+        // de ce fichier).
+        const PREPRESS_CHECKLIST_KEY = 'oradia_admin_prepress_v1';
+        const PREPRESS_TASKS = [
+            { id: 'ppx01', label: "Illustration en 165 ppi au lieu de 300 : obtenir une version haute définition." },
+            { id: 'ppx02', label: "Filet doré à 0,84 mm du bord haut/bas : obtenir une marge de sécurité de 3 mm." },
+            { id: 'ppx03', label: "Empattements R-A, A-D, I-A en contact dans l'illustration : à corriger." },
+            { id: 'ppx04', label: "Profil CMYK et spécifications Whatz à demander (largeurs minimales, tolérance de repérage, profondeur de gaufrage, nuance du foil)." },
+            { id: 'ppx05', label: "Dos, tranche, rabats et intérieur du coffret à faire (seule la face avant est traitée)." },
+            { id: 'ppx06', label: "Demander à Whatz une confirmation écrite du prix du jeton (0,60 $) et un devis mis à jour." }
+        ];
+        function loadPrepressChecklist() {
+            try { const raw = localStorage.getItem(PREPRESS_CHECKLIST_KEY); return raw ? JSON.parse(raw) : {}; } catch (e) { return {}; }
+        }
+        function togglePrepressTask(id) {
+            try {
+                const state = loadPrepressChecklist();
+                state[id] = !state[id];
+                localStorage.setItem(PREPRESS_CHECKLIST_KEY, JSON.stringify(state));
+            } catch (e) { /* pas bloquant */ }
+            renderPrepressChecklist();
+        }
+        function renderPrepressChecklist() {
+            const container = document.getElementById('prepressChecklist');
+            if (!container) return;
+            const state = loadPrepressChecklist();
+            const doneCount = PREPRESS_TASKS.filter(t => state[t.id]).length;
+            container.innerHTML = PREPRESS_TASKS.map(t => `
+                <label class="flex items-start gap-2 text-sm cursor-pointer ${state[t.id] ? 'opacity-50' : ''}">
+                    <input type="checkbox" ${state[t.id] ? 'checked' : ''} onchange="togglePrepressTask('${t.id}')" class="accent-gold mt-0.5">
+                    <span class="${state[t.id] ? 'line-through text-light-gold/40' : 'text-light-gold/80'}">${t.label}</span>
+                </label>`).join('')
+                + `<p class="text-light-gold/30 text-xs mt-2">${doneCount} / ${PREPRESS_TASKS.length} traité${doneCount > 1 ? 's' : ''}</p>`;
+        }
+
         // ── Plan de fabrication : synthèse décisionnelle (fournisseur + emballage + rentabilité) ──
         const PLAN_CONFIG_KEY = 'oradia_admin_plan_v1';
-        let planScenario = 'wjpc';
+        let planScenario = 'whatz'; // Whatz Games = fournisseur retenu (WJPC archivé, voir devisWjpcArchive)
 
         function savePlanConfig() {
             try {
