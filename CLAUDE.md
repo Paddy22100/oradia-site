@@ -13,7 +13,7 @@ Il décrit l'architecture du projet, les règles à respecter, et les audits à 
 - **Paiement** : Stripe (abonnement Tore 8€/mois, précommandes de l'oracle physique, dons libres)
 - **Emails** : Brevo (transactionnel + newsletter, list ID 5)
 - **IA** : Anthropic API (claude-haiku-4-5, streaming)
-- **QRNG** : Outshift QRNG/Cisco (source principale), ANU Quantum Random Numbers API (source de secours, plan gratuit limité), repli crypto local en dernier recours
+- **QRNG** : ANU Quantum Random Numbers API (source principale), Outshift QRNG/Cisco (source de secours — palier gratuit réservé par Cisco à l'évaluation/démo, pas garanti en production, d'où l'inversion de 2026-12), repli crypto local en dernier recours
 - **Repo GitHub** : Paddy22100/oradia-site
 - **IDE** : Devin Desktop (SWE-1.5)
 

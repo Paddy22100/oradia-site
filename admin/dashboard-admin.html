@@ -4057,23 +4057,23 @@
 
             <!-- ══ SOUS-ONGLET : QUANTIQUE ══ -->
             <div id="analytics-subtab-quantum" class="analytics-subtab hidden">
-            <!-- Usage quantique (Outshift principal, ANU en secours) -->
+            <!-- Usage quantique (ANU principal, Outshift en secours — inversé 2026-12, voir lib/qrng.js) -->
             <div class="stat-card rounded-2xl p-4">
                 <div class="flex items-center justify-between gap-3 mb-2 flex-wrap">
                     <h4 class="text-gold font-semibold flex items-center gap-2 text-sm"><i class="fas fa-atom text-gold/60"></i> Usage quantique du mois</h4>
                     <span class="text-gold/40 text-xs" id="qrng-month">—</span>
                 </div>
                 <div class="flex items-end gap-6 flex-wrap">
-                    <!-- Outshift : source principale, mis en avant -->
+                    <!-- ANU : source principale, mis en avant, quota réel suivi -->
                     <div>
-                        <div class="text-3xl font-bold text-teal-300" id="qrng-outshift">—</div>
-                        <div class="text-gold/40 text-xs uppercase">Outshift (principale)</div>
-                    </div>
-                    <!-- ANU : secours, quota réel mais discret -->
-                    <div class="border-l border-gold/10 pl-6">
-                        <div><span class="text-lg font-bold text-gold/70" id="qrng-anu">—</span><span class="text-gold/40 text-sm" id="qrng-quota-label"></span></div>
-                        <div class="text-gold/40 text-xs uppercase">ANU (secours)</div>
+                        <div><span class="text-3xl font-bold text-teal-300" id="qrng-anu">—</span><span class="text-gold/40 text-sm" id="qrng-quota-label"></span></div>
+                        <div class="text-gold/40 text-xs uppercase">ANU (principale)</div>
                         <div class="w-20 h-1.5 rounded-full bg-white/10 overflow-hidden mt-1"><div id="qrng-bar" class="h-full rounded-full bg-gradient-to-r from-teal-400 to-teal-300 transition-all duration-500" style="width:0%"></div></div>
+                    </div>
+                    <!-- Outshift : secours, pas de quota numérique suivi ici -->
+                    <div class="border-l border-gold/10 pl-6">
+                        <div class="text-lg font-bold text-gold/70" id="qrng-outshift">—</div>
+                        <div class="text-gold/40 text-xs uppercase">Outshift (secours)</div>
                     </div>
                     <div class="border-l border-gold/10 pl-6">
                         <div class="text-lg font-bold text-red-400" id="qrng-fallback">—</div>
@@ -17661,14 +17661,14 @@
 
             // PARTIE 1 — POUR TOUS
             H('1. En clair (pour tous)');
-            P('Le hasard quantique (généré par le matériel quantique Outshift/Cisco, ou en secours par le laboratoire d\'optique quantique de l\'ANU) est un « dé cosmique » impossible à truquer : chaque nombre provient de fluctuations quantiques du vide ou d\'un phénomène quantique physique équivalent. Nous nous en servons pour poser une question simple mais vertigineuse : un nombre tiré à un autre moment que le tirage peut-il « coller » au tirage mieux que le pur hasard ?', {});
+            P('Le hasard quantique (généré par le laboratoire d\'optique quantique de l\'ANU, ou en secours par le matériel quantique Outshift/Cisco) est un « dé cosmique » impossible à truquer : chaque nombre provient de fluctuations quantiques du vide ou d\'un phénomène quantique physique équivalent. Nous nous en servons pour poser une question simple mais vertigineuse : un nombre tiré à un autre moment que le tirage peut-il « coller » au tirage mieux que le pur hasard ?', {});
             P('Le jeu du pari à l\'envers (tester le FUTUR vers le présent) : imaginez que vous choisissiez une carte entre 1 et 64 maintenant. Ce n\'est qu\'APRÈS votre choix que le dé cosmique tire la carte « gagnante ». Normalement, tomber pile dessus, c\'est 1 chance sur 64. Si, sur des milliers de tirages, les gens tombent bien plus souvent que 1 sur 64 sur une carte décidée APRÈS eux, cela voudrait dire que leur choix du présent était déjà accordé à un futur qui n\'existait pas encore.', {});
             P('Tester le PASSÉ vers le présent : c\'est le même jeu, mais la carte « gagnante » est scellée AVANT le tirage (générée la veille, mise dans une enveloppe numérique datée et infalsifiable). Si le tirage du présent correspond à ce nombre du passé mieux que le hasard, c\'est que le passé « touche » le présent.', {});
             P('Dans les deux cas, pour le consultant, rien ne change : il tire normalement. Toute la mesure se fait en coulisses.', { after: 3 });
 
             // PARTIE 2 — SCIENTIFIQUE
             H('2. Protocole scientifique');
-            P('Conception : pour chaque consultation valide, trois bits (0/1) sont dérivés de nombres quantiques vérifiés, Outshift/Cisco ou, en secours, ANU (octet superieur ou egal a 128 = 1, sinon 0) :', { after: 1 });
+            P('Conception : pour chaque consultation valide, trois bits (0/1) sont dérivés de nombres quantiques vérifiés, ANU ou, en secours, Outshift/Cisco (octet superieur ou egal a 128 = 1, sinon 0) :', { after: 1 });
             P('• PRÉ-TIRÉ (passé) : bit scellé AVANT l\'intention, engagé par un hash SHA-256 horodaté (preuve d\'antériorité et de non-altération).', { lh: 5, after: 0.5 });
             P('• EN DIRECT (présent) : bit généré au moment du tirage, l\'acte « présent », horodaté.', { lh: 5, after: 0.5 });
             P('• POST-TIRÉ (futur) : bit scellé APRÈS l\'intention, révélé plus tard, également engagé par hash horodaté.', { lh: 5, after: 2 });
@@ -17843,7 +17843,7 @@
                     if (d.success === false && d.error) msg = '⚠️ ' + d.error;
                     else if (d.total === 0) msg = 'Aucun tirage quantique enregistré ce mois-ci pour l\'instant.';
                     else if (d.anu === 0 && d.fallback > 0) msg = '⚠️ Aucun tirage quantique valide ce mois : ni ANU ni Outshift ne répondent (voir raisons ci-dessous). Vérifie les clés ANU_QRNG_API_KEY / OUTSHIFT_QRNG_API_KEY sur Vercel.';
-                    else if (pct >= 90) msg = '⚠️ Quota ANU (secours) presque atteint — sans impact tant qu\'Outshift répond, mais à surveiller si Outshift tombe en panne prolongée.';
+                    else if (pct >= 90) msg = '⚠️ Quota ANU (principale) presque atteint — les tirages basculeront sur Outshift en secours, puis sur le repli cryptographique si Outshift est aussi indisponible.';
                     warn.textContent = msg;
                     warn.classList.toggle('hidden', !msg);
                 }
