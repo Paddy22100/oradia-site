@@ -729,7 +729,7 @@
                     <span style="color:rgba(212,175,55,0.4);font-family:Georgia,serif;font-size:12px;">10</span>
                 </div>
                 <p style="color:#d4af37;font-family:'Cormorant Garamond',Georgia,serif;font-size:34px;font-weight:700;margin:8px 0 18px;" id="resonance-value">7</p>
-                <button id="resonance-submit-btn" onclick="submitResonanceImmediate()"
+                <button id="resonance-submit-btn" onclick="if (typeof submitResonanceImmediate === 'function') submitResonanceImmediate(); else location.reload();"
                     style="background:linear-gradient(135deg,#d4af37,#f0c75e);color:#051428;border:none;border-radius:50px;padding:11px 32px;font-family:Georgia,serif;font-size:13.5px;font-weight:700;cursor:pointer;letter-spacing:0.03em;">
                     Send my rating
                 </button>
