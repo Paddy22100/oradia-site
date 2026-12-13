@@ -103,18 +103,32 @@
     var errSent = 0;
     var errSeen = {};
     var ERR_MAX = 5;
-    // Bruit connu d'extensions de navigateur (gestionnaires de mots de passe, bloqueurs...),
-    // qui injectent leurs propres scripts dans la page et déclenchent des erreurs internes
-    // sans rapport avec Oradia — ce tracker générique les capte par erreur comme n'importe
-    // quelle autre. Liste à étendre si d'autres signatures de ce type apparaissent dans le
-    // dashboard (repérable à : même message sur plusieurs pages d'une même session, sans
-    // fichier source ni ligne).
-    var EXTENSION_NOISE = /No Listener: tabs:outgoing\.message\.ready/;
+    // Bruit connu, sans rapport avec le code d'Oradia, à ne jamais faire remonter au
+    // dashboard (incidents identifiés en 2026-12 : voir les logs "Surveillance") :
+    // - extensions de navigateur (gestionnaires de mots de passe, bloqueurs...) qui
+    //   injectent leurs propres scripts et déclenchent des erreurs internes ;
+    // - navigateur intégré de Facebook/Instagram (FB_IAB) : error_source "iabjs://..." —
+    //   ses propres scripts d'analytics plantent indépendamment du code du site ;
+    // - "Script error." sans fichier source : message générique qu'un navigateur affiche
+    //   pour un script tiers cross-origin, le détail réel est masqué pour raisons de
+    //   sécurité — zéro valeur diagnostique, toujours un script tiers, jamais le nôtre ;
+    // - rejet de promesse "No response" : ne correspond à aucun texte du code du site
+    //   (vérifié), vient donc forcément d'un script tiers embarqué sur la page.
+    // Liste à étendre si d'autres signatures de ce type apparaissent dans le dashboard
+    // (repérable à : même message sur plusieurs pages/sessions, sans fichier source ni ligne).
+    var NOISE_MESSAGE = /No Listener: tabs:outgoing\.message\.ready|^\[promise\] No response$/;
+    var NOISE_SOURCE = /^iabjs:\/\//;
+    function isKnownNoise(msg, sourceFile) {
+      if (NOISE_MESSAGE.test(msg)) return true;
+      if (sourceFile && NOISE_SOURCE.test(sourceFile)) return true;
+      if (msg === 'Script error.' && !sourceFile) return true;
+      return false;
+    }
     function reportClientError(message, sourceFile, lineno, colno) {
       try {
         if (errSent >= ERR_MAX) return;
         var msg = String(message || '').slice(0, 300);
-        if (!msg || EXTENSION_NOISE.test(msg)) return;
+        if (!msg || isKnownNoise(msg, sourceFile)) return;
         var sig = msg + '@' + (sourceFile || '') + ':' + (lineno || 0);
         if (errSeen[sig]) return; // déjà signalée dans cette session
         errSeen[sig] = true;
