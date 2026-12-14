@@ -1969,8 +1969,23 @@
 
 
   /* Faces : deux images séparées */
-  .tore-coin.face-yang #tore-coin-img { content: url('images/coin_triangle.webp'); }
-  .tore-coin.face-yin  #tore-coin-img { content: url('images/coin_cercle.webp'); }
+  .tore-coin.face-yang .tore-coin-img { content: url('images/coin_triangle.webp'); }
+  .tore-coin.face-yin  .tore-coin-img { content: url('images/coin_cercle.webp'); }
+
+  /* Deux pièces lancées ensemble */
+  .tore-coins { display: flex; gap: 6px; flex-shrink: 0; cursor: pointer; border-radius: 999px; perspective: 600px; }
+  .tore-coins > .tore-coin { width: 46px; height: 46px; flex-shrink: 0; }
+  .tore-coins.glow > .tore-coin::before { animation: coin-glow 1.8s ease-in-out infinite; }
+  .tore-coins.ripple > .tore-coin::after { animation: coin-ripple 0.8s ease-out forwards; }
+  .tore-coins.spin > .tore-coin { animation: coin-spin 1.6s cubic-bezier(0.15, 0, 0.4, 1) forwards; transition: none; }
+  .tore-coins.pulse-highlight > .tore-coin { animation: coin-pulse-highlight 2s ease-in-out; }
+  @media (max-width: 420px) {
+    .tore-coins { gap: 4px; }
+    .tore-coins > .tore-coin { width: 38px; height: 38px; }
+    #tore-coin-wrapper { padding-left: 10px !important; padding-right: 10px !important; }
+    #tore-coin-wrapper > div { gap: 8px !important; }
+    #tore-coin-button, #tore-to-analysis { padding: 7px 10px !important; }
+  }
 
 
 
@@ -2444,7 +2459,10 @@
   .tore-coin,
   .tore-coin.spin,
   .tore-coin.glow,
-  .tore-coin.ripple { animation: none !important; }
+  .tore-coin.ripple,
+  .tore-coins > .tore-coin,
+  .tore-coins > .tore-coin::before,
+  .tore-coins > .tore-coin::after { animation: none !important; }
   #tore-beam-svg { display: none !important; }
   .quantum-pulse { animation: none !important; }
   .tore-card-extra { animation: none !important; opacity: 1 !important; }
@@ -2934,10 +2952,15 @@ body:has(#tore-extra-overlay) #tore-beam-svg {
       <div style="max-width:560px;margin:0 auto;display:flex;align-items:center;gap:12px;">
 
         <!-- Pièce (taille réduite) -->
-        <div id="tore-coin" class="tore-coin face-yang" aria-label="Pièce de tirage Oradia"
-          style="flex-shrink:0;cursor:pointer;width:52px!important;height:52px!important;">
-          <img id="tore-coin-img" src="images/coin_triangle.webp" alt="" aria-hidden="true"
-            style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;">
+        <div id="tore-coin" class="tore-coins" aria-label="Pièces de tirage Oradia">
+          <div class="tore-coin face-yang">
+            <img class="tore-coin-img" src="images/coin_triangle.webp" alt="" aria-hidden="true"
+              style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;">
+          </div>
+          <div class="tore-coin face-yin">
+            <img class="tore-coin-img" src="images/coin_cercle.webp" alt="" aria-hidden="true"
+              style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;">
+          </div>
         </div>
 
         <!-- Séparateur vertical -->
@@ -2955,7 +2978,7 @@ body:has(#tore-extra-overlay) #tore-beam-svg {
             style="white-space:nowrap;background:none;border:1px solid rgba(212,175,55,0.5);color:#d4af37;font-family:'Lora',Georgia,serif;font-size:12px;letter-spacing:0.08em;padding:7px 14px;border-radius:20px;cursor:pointer;transition:all 0.2s;touch-action:manipulation;"
             onmouseenter="this.style.background='rgba(212,175,55,0.12)';this.style.borderColor='rgba(212,175,55,0.9)'"
             onmouseleave="this.style.background='none';this.style.borderColor='rgba(212,175,55,0.5)'">
-            ✦ Lancer la pièce
+            ✦ Lancer les pièces
           </button>
           <button type="button" id="tore-to-analysis"
             style="display:none;white-space:nowrap;background:none;border:1px solid rgba(212,175,55,0.5);color:#d4af37;font-family:'Lora',Georgia,serif;font-size:12px;letter-spacing:0.08em;padding:7px 14px;border-radius:20px;cursor:pointer;transition:all 0.2s;"
@@ -3342,8 +3365,8 @@ body:has(#tore-extra-overlay) #tore-beam-svg {
             <div class="flex items-center justify-center gap-4 w-full">
               <!-- Pièce -->
               <div class="flex flex-col items-center gap-2">
-                <div id="tore-polarity-coin-symbol" class="polarity-symbol-coin" style="font-size:52px;line-height:1;width:52px;height:52px;display:flex;align-items:center;justify-content:center;"></div>
-                <span style="font-size:10px;letter-spacing:0.2em;text-transform:uppercase;color:rgba(212,175,55,0.45);font-family:'Cormorant Garamond',Georgia,serif;">Pièce</span>
+                <div id="tore-polarity-coin-symbol" class="polarity-symbol-coin" style="font-size:52px;line-height:1;height:52px;gap:8px;display:flex;align-items:center;justify-content:center;"></div>
+                <span style="font-size:10px;letter-spacing:0.2em;text-transform:uppercase;color:rgba(212,175,55,0.45);font-family:'Cormorant Garamond',Georgia,serif;">Pièces</span>
               </div>
               <!-- Opérateur de comparaison -->
               <div class="flex flex-col items-center" style="gap:2px;">
@@ -4465,7 +4488,7 @@ let isBridgeCardProcessing = false; // Bloquer les clics pendant le traitement d
     if (!nextFamily) {
       // Toutes les cartes retournées → phase pièce
       label.textContent = 'Toutes les cartes sont révélées ✦';
-      instruction.textContent = 'Lancez maintenant la pièce de tirage pour chaque famille.';
+      instruction.textContent = 'Lancez maintenant les deux pièces de tirage pour chaque famille.';
     } else {
       const cardNum = flippedCount + 1;
       const famName = FAMILY_NAMES[nextFamily] || nextFamily;
@@ -4540,6 +4563,17 @@ let isBridgeCardProcessing = false; // Bloquer les clics pendant le traitement d
     persistToreSave();
   }
 
+  function showCoinFaces(polarities) {
+    if (!coin) return;
+    coin.querySelectorAll('.tore-coin').forEach((disc, i) => {
+      const yang = polarities[i] === 'yang';
+      disc.classList.remove('face-yang', 'face-yin');
+      disc.classList.add(yang ? 'face-yang' : 'face-yin');
+      const img = disc.querySelector('.tore-coin-img');
+      if (img) img.src = yang ? 'images/coin_triangle.webp' : 'images/coin_cercle.webp';
+    });
+  }
+
   function recordToreCard(family, data) {
     if (!toreSave || !data) return;
     if (toreSave.cards.some(c => c.family === family)) return;
@@ -4547,9 +4581,9 @@ let isBridgeCardProcessing = false; // Bloquer les clics pendant le traitement d
     persistToreSave();
   }
 
-  function recordToreCoin(family, polarity, bridgePending) {
+  function recordToreCoin(family, polarity, polarity2, bridgePending) {
     if (!toreSave) return;
-    toreSave.coins.push({ family, polarity, bridge: null, bridgePending: !!bridgePending });
+    toreSave.coins.push({ family, polarity, polarity2, bridge: null, bridgePending: !!bridgePending });
     if (window.QRNG && QRNG.snapshotDraw) toreSave.qrng = QRNG.snapshotDraw();
     persistToreSave();
   }
@@ -4633,12 +4667,8 @@ let isBridgeCardProcessing = false; // Bloquer les clics pendant le traitement d
     });
 
     const last = saved.coins[saved.coins.length - 1];
-    if (coin && last) {
-      coin.classList.remove('face-yang', 'face-yin');
-      coin.classList.add(last.polarity === 'yang' ? 'face-yang' : 'face-yin');
-      const coinImg = document.getElementById('tore-coin-img');
-      if (coinImg) coinImg.src = last.polarity === 'yang' ? 'images/coin_triangle.webp' : 'images/coin_cercle.webp';
-    }
+    // Les tirages sauvegardés avant le passage à deux pièces n'ont pas polarity2.
+    if (coin && last) showCoinFaces([last.polarity, last.polarity2 || last.polarity]);
     updateCoinDots();
     updateCoinFamilyLabel();
 
@@ -6191,8 +6221,8 @@ if (previewOverlay) {
           <!-- Comparaison -->
           <div style="display:flex;align-items:center;justify-content:center;gap:20px;margin-bottom:20px;">
             <div style="text-align:center;">
-              <div id="clone-coin-sym" style="font-size:72px;line-height:1;"></div>
-              <span style="font-size:12px;letter-spacing:0.2em;text-transform:uppercase;color:rgba(212,175,55,0.45);font-family:'Cormorant Garamond',Georgia,serif;display:block;margin-top:8px;">Pièce</span>
+              <div id="clone-coin-sym" style="font-size:72px;line-height:1;display:flex;gap:10px;justify-content:center;"></div>
+              <span style="font-size:12px;letter-spacing:0.2em;text-transform:uppercase;color:rgba(212,175,55,0.45);font-family:'Cormorant Garamond',Georgia,serif;display:block;margin-top:8px;">Pièces</span>
             </div>
             <div id="clone-operator" style="font-size:44px;font-weight:700;color:rgba(231,76,60,0.9);text-shadow:0 0 12px rgba(231,76,60,0.6);">≠</div>
             <div style="text-align:center;">
@@ -6489,7 +6519,7 @@ function showArrowForStep(stepIndex, isMatch) {
 
 
   // Ouvre la modale immersive comparant la polarité de la pièce à celle de la carte
-  function showPolarityBadge(card, coinPolarity, cardPolarity, isMatch, onContinue) {
+  function showPolarityBadge(card, coins, cardPolarity, isMatch, onContinue) {
     const modal      = document.getElementById('tore-polarity-reveal');
     const inner      = document.getElementById('tore-polarity-inner');
     const halo       = document.getElementById('tore-polarity-halo');
@@ -6511,19 +6541,20 @@ function showArrowForStep(stepIndex, isMatch) {
         return `<svg width="${size}" height="${size}" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><circle cx="50" cy="50" r="44" fill="${clr}"/></svg>`;
       }
     };
-    const coinClr   = coinPolarity === 'yang' ? 'rgba(212,175,55,0.95)' : 'rgba(140,190,255,0.95)';
     const cardClr   = cardPolarity === 'yang' ? 'rgba(212,175,55,0.95)' : 'rgba(140,190,255,0.95)';
     const resultText  = isMatch ? 'Accord' : 'Passerelle';
     const subtext     = isMatch
-      ? 'La pièce et la carte résonnent dans le même souffle.'
-      : 'Une carte passerelle viendra relier ces deux polarités.';
+      ? (coins.every(p => p === cardPolarity)
+          ? 'Les pièces et la carte résonnent dans le même souffle.'
+          : 'Une des deux pièces rejoint la carte : le lien tient.')
+      : 'Les deux pièces contredisent la carte : une carte passerelle viendra relier ces polarités.';
 
     // Famille
     const step = STEPS_TORE.find(s => card.dataset && s.key === card.dataset.family);
     if (familyEl) familyEl.textContent = step ? step.label : '';
 
     // Symboles SVG
-    coinSymEl.innerHTML = polaritySVG(coinPolarity);
+    coinSymEl.innerHTML = coins.map(p => polaritySVG(p, 44)).join('');
     coinSymEl.style.color = '';
     cardSymEl.innerHTML = polaritySVG(cardPolarity);
     cardSymEl.style.color = '';
@@ -6739,26 +6770,20 @@ function showArrowForStep(stepIndex, isMatch) {
       void coin.offsetWidth;
       coin.style.transition = '';
 
-      const _qBit = await QRNG.getInt(0, 2);
-      const isYang = _qBit === 1;
-      const coinPolarity = isYang ? 'yang' : 'yin';
-      {
-        const _cardPol = card ? (card.dataset.polarity || 'none') : 'none';
-        recordToreCoin(currentFamily, coinPolarity, _cardPol !== 'none' && _cardPol !== coinPolarity && !!nextStep);
-      }
+      const _qBit1 = await QRNG.getInt(0, 2);
+      const _qBit2 = await QRNG.getInt(0, 2);
+      const coins = [_qBit1, _qBit2].map(bit => (bit === 1 ? 'yang' : 'yin'));
+      const _cardPol = card ? (card.dataset.polarity || 'none') : 'none';
+      // Passerelle seulement si les DEUX pièces contredisent la carte (1 chance sur 4) :
+      // dès qu'une pièce rejoint la carte, sa polarité l'emporte.
+      const coinPolarity = coins.includes(_cardPol) ? _cardPol : coins[0];
+      recordToreCoin(currentFamily, coins[0], coins[1], _cardPol !== 'none' && _cardPol !== coinPolarity && !!nextStep);
 
-      coin.classList.add(isYang ? 'face-yang' : 'face-yin');
-      const coinImg = document.getElementById('tore-coin-img');
-      if (coinImg) {
-        coinImg.src = isYang ? 'images/coin_triangle.webp' : 'images/coin_cercle.webp';
-      }
+      showCoinFaces(coins);
       // Mise à jour aria-label pour les lecteurs d'écran
       if (coin) {
-        coin.setAttribute('aria-label',
-          isYang
-            ? 'Pièce de tirage — résultat Yang (triangle)'
-            : 'Pièce de tirage — résultat Yin (cercle)'
-        );
+        const described = coins.map(p => (p === 'yang' ? 'Yang (triangle)' : 'Yin (cercle)')).join(' et ');
+        coin.setAttribute('aria-label', `Pièces de tirage — résultats ${described}`);
         // Annoncer le résultat aux lecteurs d'écran via un live region
         let liveRegion = document.getElementById('tore-coin-live');
         if (!liveRegion) {
@@ -6769,9 +6794,8 @@ function showArrowForStep(stepIndex, isMatch) {
           liveRegion.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;';
           document.body.appendChild(liveRegion);
         }
-        liveRegion.textContent = isYang
-          ? `Lancer ${coinThrowIndex + 1} sur ${familiesWithCoin.length} : Yang` 
-          : `Lancer ${coinThrowIndex + 1} sur ${familiesWithCoin.length} : Yin`;
+        const spoken = coins.map(p => (p === 'yang' ? 'Yang' : 'Yin')).join(' et ');
+        liveRegion.textContent = `Lancer ${coinThrowIndex + 1} sur ${familiesWithCoin.length} : ${spoken}`;
       }
 
       // Onde circulaire dorée
@@ -6831,7 +6855,7 @@ function showArrowForStep(stepIndex, isMatch) {
           showArrowForStep(stepIndex, isMatch);
 
           setTimeout(() => {
-            showPolarityBadge(card, coinPolarity, cardPolarity, isMatch, () => {
+            showPolarityBadge(card, coins, cardPolarity, isMatch, () => {
               if (!isMatch && nextStep) {
                 // Bridge fan s'ouvre — la pièce restera verrouillée
                 // jusqu'à la fermeture du fan (isBridgeFanOpen redevient false)
