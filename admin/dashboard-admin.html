@@ -2069,7 +2069,7 @@
                 </div>
                 <p class="text-light-gold/50 text-xs mb-1">Contacts Whatz Games : Yolanda Yao, Helen, Guillaume — voir fiche fournisseur dans Contacts &gt; Fournisseurs.</p>
                 <p class="text-light-gold/40 text-xs mb-1">Contrairement à WJPC (archivé plus bas, non retenu), Whatz ne cote que le prix départ usine (FOB Shanghai) : le transport Shanghai → France n'est pas inclus. La ligne "Fret international" ci-dessous est une estimation modifiable (pas un devis transitaire confirmé) — remplace les valeurs par défaut dès que tu as un vrai devis de transport, elles se gardent automatiquement.</p>
-                <p class="text-light-gold/40 text-xs mb-3">Pour demander un devis à un transporteur (onglet Contacts &gt; Fournisseurs, filtre "Transporteurs") : poids de référence <strong class="text-light-gold/60">785 g/exemplaire</strong>, conditionné par <strong class="text-light-gold/60">cartons de 6</strong> (Whatz Games) — <span id="calcWhatzWeightInfo" class="text-light-gold/60">—</span></p>
+                <p class="text-light-gold/40 text-xs mb-3">Pour demander un devis à un transporteur (onglet Contacts &gt; Fournisseurs, filtre "Transporteurs") : poids de référence <strong class="text-light-gold/60">~1,015 kg brut/exemplaire</strong>, conditionné par <strong class="text-light-gold/60">cartons de 6</strong> (Whatz Games) — <span id="calcWhatzWeightInfo" class="text-light-gold/60">—</span></p>
                 <p id="calcWhatzConfigLabel" class="text-gold/60 text-xs mb-2 font-semibold">—</p>
                 <div class="overflow-x-auto">
                     <table class="w-full text-sm" id="calcWhatzTable">
@@ -2128,7 +2128,7 @@
                     </div>
                     <p class="text-light-gold/30 text-xs mt-2">Conditions du devis du 30/11 : outillage jeton payé à 100 % d'avance, 30 % à la commande, 70 % avant libération du connaissement (telex release) ; 10 à 30 jeux de composants de remplacement offerts ; test labo non inclus ; marquages (code-barres/ISBN) à la charge du client ; devis valable 6 mois ; palette +50 $ / palette, envoi fractionné +150 $.</p>
                 </div>
-                <p class="text-light-gold/30 text-xs mt-3">⚠️ À vérifier avant de signer : (1) jeton — pièce unique en alliage de zinc Ø30×3 mm, placage double ton (or antique + argent poli), prix 0,60/0,58/0,57/0,56 $ confirmé par le devis mais <strong class="text-orange-400/80">pas encore par écrit</strong> — demander une confirmation écrite du prix et un devis mis à jour ; (2) embossage et vernis sélectif sur la face avant : non chiffrés ; (3) le fret est une estimation (voir Colisage &amp; logistique ci-dessous pour les chiffres à transmettre à un transitaire), pas un devis transporteur confirmé.</p>
+                <p class="text-light-gold/30 text-xs mt-3">⚠️ À vérifier avant de signer : (1) jeton — pièce unique Ø30×3 mm, fond or antique sur les deux faces, disque argent poli en face B : 0,60/0,58/0,57/0,56 $ au devis écrit du 30/11 (avec une face A à fond argent, le devis donne 0,84/0,83/0,82/0,80 $) ; (2) dorure, embossage et vernis sélectif sont compris dans la ligne boîte du devis : à contrôler sur l'e-proof ; (3) le fret est une estimation (voir Colisage &amp; logistique ci-dessous pour les chiffres à transmettre à un transitaire), pas un devis transporteur confirmé.</p>
             </div>
 
             <!-- ── Colisage & logistique (devis du 30/11) ── -->
@@ -6950,7 +6950,7 @@
             { id: 'W04', label: 'Livret A5 200 p., 4/4c (couleur)', option: '', usd: { 1000: 2.51, 2000: 1.64, 3000: 1.36, 5000: 1.19 }, base: null },
             { id: 'W05', label: 'Calage EVA bleu avec encoches', option: '', usd: { 1000: 0.55, 2000: 0.52, 3000: 0.50, 5000: 0.47 }, base: null },
             { id: 'W06', label: 'Ruban polyester, sans métal', option: '', usd: { 1000: 0.01, 2000: 0.01, 3000: 0.01, 5000: 0.01 }, base: null },
-            { id: 'W07', label: 'Jeton zinc Ø30×3 mm, double placage (+150 $ d\'outillage)', option: 'Prix du devis ; nouveau design (face A fond argent) : prix à recevoir', usd: { 1000: 0.60, 2000: 0.58, 3000: 0.57, 5000: 0.56 }, base: null },
+            { id: 'W07', label: 'Jeton zinc Ø30×3 mm, double placage (+150 $ d\'outillage)', option: 'Fond or sur les deux faces (fichier du 03/12). Variante face A fond argent au même devis : 0,84 / 0,83 / 0,82 / 0,80 $', usd: { 1000: 0.60, 2000: 0.58, 3000: 0.57, 5000: 0.56 }, base: null },
             { id: 'W08', label: 'Pochette tissu coton 8A, 1 couleur 1 face', option: '', usd: { 1000: 0.18, 2000: 0.18, 3000: 0.18, 5000: 0.18 }, base: null },
             { id: 'W09', label: 'Assemblage + carton (6 sets / carton)', option: '', usd: { 1000: 0.22, 2000: 0.22, 3000: 0.22, 5000: 0.22 }, base: null }
         ];
@@ -6964,8 +6964,8 @@
         const WHATZ_DEC_FOB_TOTAL_USD = { 1000: 8.65, 2000: 7.00, 3000: 6.44, 5000: 6.04 };
         // Jeton zinc Ø30×3 mm, pièce UNIQUE à placage double ton (or antique + argent poli),
         // outillage 150 $ inclus dans la facture OR-WG20261111. Prix inchangé depuis le 06/11.
-        // Un ancien prix de 0,84 $/jeton (conception en deux pièces collées) est obsolète et ne
-        // doit plus être utilisé nulle part dans ce fichier.
+        // 0,84 $ au devis du 30/11 = la variante « face A fond argent » (toujours une seule pièce),
+        // non retenue dans le fichier vectoriel envoyé à Whatz le 03/12.
         const WHATZ_TOKEN_UNIT_USD = { 1000: 0.60, 2000: 0.58, 3000: 0.57, 5000: 0.56 };
         // Conditions du devis du 30/11 : 10 à 30 jeux de composants de remplacement offerts
         // (pas de prix associé), test labo et marquages (code-barres/ISBN) non inclus/à la
@@ -6976,7 +6976,7 @@
         const ORACLE_BOX_PAPER = 'Papier 200 g, pelliculage mat';
         const WHATZ_PACKING_1000 = {
             cartons: 167, perCarton: 6, cartonDims: '38,4 × 24 × 19 cm', cartonKg: 6.09,
-            grossKg: 1015, cbm: 2.92, cbmWithPallets: 3.55, pallets: '2 palettes 120×100 cm'
+            grossKg: 1015, cbm: 2.92, cbmWithPallets: 3.55, pallets: '2 palettes 120×100 cm (hauteurs 167 et 129 cm, 1 055 kg brut)'
         };
 
         // ── Facture prototype/outillage OR-WG20261111 — statut de paiement persisté (voir
@@ -6998,7 +6998,7 @@
         // dollars entiers (330+100+500+150), aucun arrondi flottant possible sur leur somme.
         const WHATZ_INVOICE_TOTAL_USD = WHATZ_PROTO_FAB_USD + WHATZ_PROTO_SHIP_USD_APPROX + WHATZ_PROTO_DEPOSIT_USD + WHATZ_TOOLING_USD;
         // Poids/conditionnement de référence pour demander un devis transitaire (Whatz Games).
-        const ORACLE_WEIGHT_KG = 0.785;
+        const ORACLE_WEIGHT_KG = 1.015; // packing list Whatz : 1 015 kg brut pour 1 000 jeux
         const ORACLE_UNITS_PER_CARTON = 6;
         // ── WJPC (Becky), devis du 10/11/2026 — EXW Dongguan, livret N&B, EVA NOIR (le bleu = commande à part, non chiffré).
         const WJPC_EXW_BW_USD        = { 1000: 11.93, 2000: 9.99, 3000: 9.12, 5000: 7.98 };
