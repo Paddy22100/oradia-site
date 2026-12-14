@@ -9864,7 +9864,17 @@ Réponds en français, sans tiret long, format markdown compact.`
         // On la journalise dans system_logs (source=client) pour que le dashboard
         // mesure aussi les vrais bugs UX, en plus des erreurs serveur.
         const clientError = String(body.client_error || '').slice(0, 300);
+        const clientErrorSource = String(body.error_source || '').slice(0, 300);
+        // Filtre miroir de celui de js/page-tracker.js (isKnownNoise) : un visiteur
+        // avec une version mise en cache de ce script avant le correctif enverrait
+        // encore ce bruit sans ce second filtre côté serveur (incidents 2026-12 :
+        // navigateur intégré Facebook/Instagram, "Script error." cross-origin sans
+        // fichier source, rejet de promesse "[promise] No response").
+        const isKnownClientNoise = clientErrorSource.startsWith('iabjs://')
+          || (clientError === 'Script error.' && !clientErrorSource)
+          || clientError === '[promise] No response';
         const sb = createClient(process.env.SUPABASE_URL || 'https://nxzetkdozynyutlbhxdx.supabase.co', process.env.SUPABASE_SERVICE_ROLE_KEY);
+        if (clientError && isKnownClientNoise) return res.status(204).end();
         if (clientError) {
           await logSystemEvent(sb, {
             level: 'error',
@@ -9873,7 +9883,7 @@ Réponds en français, sans tiret long, format markdown compact.`
             path: pagePath || null,
             message: clientError,
             details: {
-              error_source: String(body.error_source || '').slice(0, 300),
+              error_source: clientErrorSource,
               line: body.error_line || null,
               col: body.error_col || null,
               user_agent: userAgent || null
