@@ -4742,6 +4742,26 @@ async function handleData(req, res) {
       return res.status(200).json({ success: true, windows: allWindows, questionnaire_count });
     }
 
+    // ── Étude ressenti / alignement avec l'analyse (dashboard, onglet Synchronicités) ──
+    // Statistiques calculées par lib/ressenti-stats.js (test de permutation « vraies paires
+    // contre paires mélangées »). Aucune donnée personnelle : tags, codes et agrégats seulement.
+    if (section === 'ressenti') {
+      const { computeRessentiStats } = require('../../lib/ressenti-stats.js');
+      const { data: ressRows, error: ressErr } = await supabase
+        .from('ressenti_alignement')
+        .select('session_id, qrng_source, ressenti_tags, ressenti_avant_lecture, analyse_tags, alignement_declare, lecture_choisie, alt_readings_shown')
+        .limit(20000);
+      if (ressErr) {
+        // Table absente (migration non exécutée) : jeu vide plutôt qu'une 500.
+        return res.status(200).json({ success: true, data: { ...computeRessentiStats([], [], [], QUANTUM_SOURCES, { permutations: 10 }), migrationPending: true } });
+      }
+      const [{ data: ressWins }, { data: ressResp }] = await Promise.all([
+        supabase.from('observation_windows').select('id, session_id').not('session_id', 'is', null).limit(20000),
+        supabase.from('synchronicity_responses').select('observation_window_id, score_synchronicites').limit(20000)
+      ]);
+      return res.status(200).json({ success: true, data: computeRessentiStats(ressRows || [], ressWins || [], ressResp || [], QUANTUM_SOURCES) });
+    }
+
     if (section === 'synchronicity') {
       // Tente d'abord avec qrng_source (après migration), sinon sans (fallback gracieux)
       let responses, syncErr;

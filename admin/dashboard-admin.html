@@ -3458,6 +3458,14 @@
                 <div class="text-center mt-4"><button id="retoursMore" onclick="loadRetours(false)" class="hidden text-xs text-gold border border-gold/30 rounded-lg px-4 py-2 hover:bg-gold/10 transition">Charger plus</button></div>
             </div>
         </section>
+                <!-- Étude ressenti / alignement avec l'analyse (lib/ressenti-stats.js) -->
+        <section id="ressentiCard" style="margin-top:2rem;padding:1.25rem;border:1px solid rgba(212,175,55,0.25);border-radius:14px;background:rgba(5,20,40,0.45);">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;margin-bottom:0.75rem;">
+                <h3 style="margin:0;font-size:1rem;color:#f0c75e;">Ressenti et alignement avec l'analyse</h3>
+                <button onclick="loadRessenti()" style="font-size:0.8rem;border:1px solid rgba(212,175,55,0.35);border-radius:8px;padding:0.35rem 0.8rem;color:#d4af37;background:transparent;cursor:pointer;">Actualiser</button>
+            </div>
+            <div id="ressentiBody" style="font-size:0.85rem;color:#e9e7df;line-height:1.6;">—</div>
+        </section>
         </div><!-- /tab-synchronicity -->
 
         <!-- ══ ONGLET : COÛTS DU SITE ══ -->
@@ -5332,7 +5340,7 @@
             if (name === 'subscriptions') loadSubscriptions();
             if (name === 'quotes')      { initCostCalculator(); loadQuotes().then(initPlan); }
             if (name === 'support')        loadSupportMessages();
-            if (name === 'synchronicity') { loadObservationWindows(); loadSynchronicity(); }
+            if (name === 'synchronicity') { loadObservationWindows(); loadSynchronicity(); loadRessenti(); }
             if (name === 'monitoring')     { loadMonitoring(); loadSurveillanceLogs(); }
             if (name === 'guidances')      loadGuidances();
             if (name === 'mails')          { loadToreEmails(); loadComposeContacts(); }
@@ -15465,6 +15473,46 @@
             } catch (e) {
                 if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-paper-plane mr-1"></i>Envoyer'; }
                 adminAlert('Erreur : ' + e.message);
+            }
+        }
+
+        // Étude ressenti / alignement : lit /api/admin/data?section=ressenti et affiche l'essentiel.
+        async function loadRessenti() {
+            const box = document.getElementById('ressentiBody');
+            if (!box) return;
+            box.textContent = 'Chargement…';
+            try {
+                const res = await adminFetch('/api/admin/data?section=ressenti');
+                const j = await res.json();
+                if (!j.success) throw new Error(j.error || 'Erreur');
+                const d = j.data;
+                const nb = v => (v === null || v === undefined) ? '—' : String(v);
+                const pct = v => (v === null || v === undefined) ? '—' : (Math.round(v * 1000) / 10) + ' %';
+                const mean = v => (v === null || v === undefined) ? '—' : (Math.round(v * 10) / 10).toFixed(1);
+                const ligne = (titre, a) => {
+                    if (!a || a.n < 2) return `<li>${titre} : pas encore assez de données (n = ${a ? a.n : 0}).</li>`;
+                    const verdict = a.n < 30
+                        ? 'échantillon trop petit pour conclure'
+                        : (a.p < 0.05 ? 'écart au-delà du hasard' : 'pas distinguable du hasard');
+                    return `<li>${titre} : alignement réel ${pct(a.reel)}, hasard ${pct(a.hasard)}, écart ${pct(a.ecart)}, p = ${a.p.toFixed(3)} (n = ${a.n}) <em>${verdict}</em>.</li>`;
+                };
+                const dc = d.declare || { oui: 0, en_partie: 0, non: 0 };
+                const lc = d.lecture || { A: 0, B: 0, C: 0 };
+                const sy = d.synchro || { avecMotCommun: {}, sansMotCommun: {} };
+                box.innerHTML = [
+                    d.migrationPending ? '<p style="color:#fbbf24;">Migration non exécutée : exécutez 01-migration-ressenti.sql.</p>' : '',
+                    `<p><strong>${nb(d.totalValides)}</strong> tirage(s) quantiques valides (${nb(d.exclusNonQuantiques)} exclu(s)), dont <strong>${nb(d.avecRessenti)}</strong> avec un ressenti, <strong>${nb(d.avantLecture)}</strong> saisi avant la lecture.</p>`,
+                    '<ul style="margin:0.5rem 0 0.75rem 1.1rem;list-style:disc;">',
+                    ligne('Tous ressentis', d.alignementTous),
+                    ligne('Avant lecture seulement (cas propre)', d.alignementAvantLecture),
+                    '</ul>',
+                    `<p>Jugement déclaré : « Ça colle » ${dc.oui}, « En partie » ${dc.en_partie}, « Autre chose » ${dc.non}. Alignement mesuré moyen : ${pct(d.jaccardMoyenParDeclare && d.jaccardMoyenParDeclare.oui)} / ${pct(d.jaccardMoyenParDeclare && d.jaccardMoyenParDeclare.en_partie)} / ${pct(d.jaccardMoyenParDeclare && d.jaccardMoyenParDeclare.non)}.</p>`,
+                    `<p>Lecture qui parle le plus : celle du dessus ${lc.A}, lecture B ${lc.B}, lecture C ${lc.C}.</p>`,
+                    `<p>Lien avec le questionnaire de synchronicités (score moyen /10) : avec au moins un mot en commun ${mean(sy.avecMotCommun.scoreMoyen)} (n = ${nb(sy.avecMotCommun.n)}), sans mot en commun ${mean(sy.sansMotCommun.scoreMoyen)} (n = ${nb(sy.sansMotCommun.n)}).</p>`,
+                    '<p style="color:rgba(200,192,168,0.6);font-style:italic;">Lecture exploratoire : le hasard est estimé en redistribuant les analyses entre les personnes. Ce contrôle ne neutralise pas un lien dû à l\'intention elle-même (une personne qui écrit « peur » dans son intention peut recevoir une lecture teintée de peur).</p>'
+                ].join('');
+            } catch (e) {
+                box.textContent = 'Indisponible : ' + (e && e.message ? e.message : e);
             }
         }
 

@@ -446,7 +446,7 @@ export default async function handler(req, res) {
 
   try {
     const anthropicResponse = await callAnthropicWithFallback({
-        max_tokens: 1024,
+        max_tokens: 1500,
         temperature: 0.7,
         messages: [{ role: 'user', content: userPrompt }],
         ...(wantStream ? { stream: true } : {}),
@@ -463,12 +463,13 @@ export default async function handler(req, res) {
     }
 
     const data = await anthropicResponse.json();
-    const analysis = cleanAnalysisText(data.content?.[0]?.text || '');
+    const { texte: analysis, tags: tonalites } = require('../lib/ressenti-stats.js').extraireTonalites(cleanAnalysisText(data.content?.[0]?.text || ''));
     logLeaksIfAny(analysis, { lang, source: 'json' }).catch(() => {});
 
     return res.status(200).json({
       success: true, 
       analysis,
+      tonalites,
       // La section fenêtre d'observation sera extraite côté client
     });
 
@@ -548,9 +549,9 @@ async function relayAnthropicStream(anthropicResponse, res, { userEmail, clientI
         : "La lecture a été interrompue. Rechargez la page pour réessayer."
     });
   } else {
-    const finalAnalysis = cleanAnalysisText(text);
+    const { texte: finalAnalysis, tags: tonalites } = require('../lib/ressenti-stats.js').extraireTonalites(cleanAnalysisText(text));
     logLeaksIfAny(finalAnalysis, { lang, source: 'stream' }).catch(() => {});
-    send('done', { success: true, analysis: finalAnalysis });
+    send('done', { success: true, analysis: finalAnalysis, tonalites });
   }
   return res.end();
 }

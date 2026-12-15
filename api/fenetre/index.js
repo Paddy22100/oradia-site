@@ -7,6 +7,7 @@
 import { createClient } from '@supabase/supabase-js';
 import jwt from 'jsonwebtoken';
 import { classerRetour } from '../../lib/retours-classification.js';
+import { normaliserTags, jaccard } from '../../lib/ressenti-stats.js';
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -293,6 +294,60 @@ async function handleResonance(req, res) {
     return res.status(200).json({ success: false, message: 'Non enregistré' });
   }
 
+  return res.status(200).json({ success: true });
+}
+
+// ============ RESSENTI / ALIGNEMENT ============
+// POST /api/fenetre/ressenti : complète, en plusieurs étapes, la ligne d'un tirage dans
+// ressenti_alignement (ressenti, tonalité de l'analyse, jugement, lecture choisie).
+// Anonyme : aucun email, aucun texte libre. Un échec ne casse jamais l'expérience.
+async function handleRessenti(req, res) {
+  let body;
+  try {
+    if (req.body && typeof req.body === 'object') body = req.body;
+    else if (req.body && typeof req.body === 'string') body = JSON.parse(req.body);
+    else if (typeof req.json === 'function') body = await req.json();
+    else body = JSON.parse(await streamToString(req));
+  } catch {
+    return res.status(400).json({ success: false, message: 'Invalid JSON' });
+  }
+
+  const drawId = String(body.drawId || '');
+  if (!/^d_[a-z0-9]{8,40}$/.test(drawId)) {
+    return res.status(400).json({ success: false, message: 'drawId invalide' });
+  }
+
+  const patch = {};
+  if (body.ressentiTags !== undefined) patch.ressenti_tags = normaliserTags(body.ressentiTags, 3);
+  if (typeof body.avantLecture === 'boolean') patch.ressenti_avant_lecture = body.avantLecture;
+  if (body.analyseTags !== undefined) patch.analyse_tags = normaliserTags(body.analyseTags, 3);
+  if (['oui', 'en_partie', 'non'].includes(body.alignementDeclare)) patch.alignement_declare = body.alignementDeclare;
+  if (['A', 'B', 'C'].includes(body.lectureChoisie)) patch.lecture_choisie = body.lectureChoisie;
+  if (body.altShown === true) patch.alt_readings_shown = true;
+  if (typeof body.sessionId === 'string' && body.sessionId.trim()) patch.session_id = body.sessionId.trim().slice(0, 100);
+  patch.qrng_source = QUANTUM_SOURCES.includes(body.qrngSource) ? body.qrngSource : 'fallback';
+  patch.lang = body.lang === 'en' ? 'en' : 'fr';
+
+  // L'alignement objectif est calculé ici, jamais fourni par le navigateur.
+  const { data: existant } = await supabase
+    .from('ressenti_alignement')
+    .select('ressenti_tags, analyse_tags')
+    .eq('draw_id', drawId)
+    .maybeSingle();
+  const fusion = { ...(existant || {}), ...patch };
+  const t = fusion.ressenti_tags || [];
+  const a = fusion.analyse_tags || [];
+  patch.alignement_objectif = t.length && a.length ? Number(jaccard(t, a).toFixed(3)) : null;
+  patch.updated_at = new Date().toISOString();
+
+  const { error } = await supabase
+    .from('ressenti_alignement')
+    .upsert({ draw_id: drawId, ...patch }, { onConflict: 'draw_id' });
+  if (error) {
+    // Migration pas encore exécutée : ne pas casser l'expérience utilisateur pour autant.
+    console.error('[fenetre/ressenti] Supabase error:', error.message);
+    return res.status(200).json({ success: false, message: 'Non enregistré' });
+  }
   return res.status(200).json({ success: true });
 }
 
@@ -593,6 +648,11 @@ export default async function handler(req, res) {
     if (path.includes('survey')) {
       if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
       return await handleSurvey(req, res);
+    }
+
+    if (path.includes('ressenti')) {
+      if (req.method !== 'POST') return res.status(405).json({ success: false });
+      return await handleRessenti(req, res);
     }
 
     if (path.includes('resonance')) {

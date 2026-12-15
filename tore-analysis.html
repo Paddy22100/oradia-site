@@ -42,6 +42,7 @@
   <script src="security.js"></script>
   <script src="js/tirages-storage.js"></script>
   <script src="js/analysis-stream.js"></script>
+  <script src="js/ressenti.js"></script>
 
 <style>
     @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600;700&family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap');
@@ -710,9 +711,11 @@
                 <h2 class="section-title mb-2">Votre Analyse</h2>
                 <div class="gold-divider"></div>
             </div>
+            <div id="ressenti-mount"></div>
             <div id="analysisContent" style="text-align: justify; text-justify: inter-word;">
                 <!-- Le contenu sera généré dynamiquement -->
             </div>
+            <div id="alt-readings-mount"></div>
             <p class="text-center" style="color:rgba(245,231,161,0.35);font-size:11px;margin-top:14px;font-style:italic;">Analyse générée par IA (Claude, Anthropic)</p>
         </div>
 
@@ -1582,9 +1585,10 @@
                     // Streaming : le texte de l'Oracle s'affiche au fil de l'eau dans la carte
                     // d'attente, puis le texte complet est découpé en sections ci-dessous.
                     const liveBody = container.querySelector('.card-body');
+                    if (window.OradiaRessenti) OradiaRessenti.init();
                     data = await window.OradiaAnalysisStream.fetchAnalysisStream(
                         { intention, cards, gender: sessionStorage.getItem('tore_gender') || 'neutre' },
-                        (partial) => { if (liveBody) liveBody.innerHTML = window.OradiaAnalysisStream.renderStreamingPreview(partial); }
+                        (partial) => { if (window.OradiaRessenti) OradiaRessenti.onFirstText(); if (liveBody) liveBody.innerHTML = window.OradiaAnalysisStream.renderStreamingPreview(partial); }
                     );
                     // Sauvegarde pour récupération : si l'onglet est fermé/rechargé après
                     // ce point, la prochaine visite réutilisera ce résultat au lieu de
@@ -1599,6 +1603,7 @@
                     } catch (_) {}
                 }
 
+                if (window.OradiaRessenti) OradiaRessenti.onAnalysis(data);
                 const fullText = data.analysis;
                 const obsData = parseObservationSection(fullText);
                 const mainText = obsData ? fullText.slice(0, fullText.toLowerCase().indexOf('## fenêtre d\'observation')).trim() : fullText;
