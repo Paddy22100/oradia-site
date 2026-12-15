@@ -1,10 +1,14 @@
 // js/ressenti.js
-// « Votre ressenti » (facultatif) + « Autres lectures possibles » sur tore-analysis.html.
-// Règles de conception :
-//  - ne bloque jamais l'analyse : tout est enregistré au toucher, sans bouton de validation ;
-//  - le ressenti est tenu à l'écart du modèle : il n'est jamais envoyé à /api/analyse-tirage ;
-//  - aucun texte libre n'est envoyé au serveur (le « mot à vous » reste sur l'appareil) ;
-//  - tout le DOM est construit avec textContent (aucun innerHTML avec des données).
+// Étape « Votre lecture d'abord » sur tore-analysis.html, puis comparaison avec l'analyse.
+//
+// Déroulé : les cartes restent visibles en haut de page. Tout ce qui suit l'étape (analyse, fenêtre
+// d'observation, note de résonance) est masqué par CSS tant que la personne n'a pas cliqué sur
+// « Voir l'analyse » ou « Passer ». L'analyse se prépare déjà derrière : aucune attente de plus.
+// Une fois débloquée, la lecture de la personne n'est plus modifiable : c'est ce qui garantit
+// qu'elle a été donnée AVANT de lire l'analyse.
+//
+// Règles : facultatif et jamais bloquant ; le ressenti n'est jamais envoyé au modèle ; aucun texte libre
+// n'est envoyé au serveur ; tout le DOM est construit avec textContent.
 (function (global) {
   'use strict';
 
@@ -16,14 +20,15 @@
   ];
   var LIBELLE = {};
   MOTS.forEach(function (m) { LIBELLE[m[0]] = m[2]; });
+  var VALENCE = { elan: 1, apaisement: 1, joie: 1, clarte: 1, curiosite: 1, doute: -1, tension: -1, lourdeur: -1, peur: -1, tristesse: -1, colere: -1, attente: 0 };
+  var ESPOIRS = [['rassurant', 'Être rassuré'], ['stimulant', 'Être stimulé'], ['bousculant', 'Être bousculé'], ['aucun', 'Rien de précis']];
+  var SEUIL = 0.25;
   var STORE_KEY = 'oradia_ressenti_state';
   var OR = '#d4af37', OR_CLAIR = '#f0c75e', FOND = 'rgba(5,20,40,0.55)';
 
-  var etat = null;        // { key, drawId, tags, avant, declare, choisie }
-  var premierTexteVu = false;
+  var etat = null;        // { key, drawId, tags, espoir, released, declare, choisie }
   var analyse = null;     // { tags, lectures }
   var file = Promise.resolve();
-  var minuterie = null;
 
   // ── Utilitaires ──────────────────────────────────────────────────────────
   function el(tag, props, enfants) {
@@ -37,8 +42,12 @@
     (enfants || []).forEach(function (c) { if (c) n.appendChild(c); });
     return n;
   }
-
   function aleatoire() { return Math.random().toString(36).slice(2, 12) + Date.now().toString(36).slice(-4); }
+  function lib(liste) { return liste.map(function (t) { return LIBELLE[t]; }).join(', '); }
+  function valence(tags) {
+    var t = (tags || []).filter(function (x) { return VALENCE[x] !== undefined; });
+    return t.length ? t.reduce(function (s, x) { return s + VALENCE[x]; }, 0) / t.length : null;
+  }
 
   function extraireLectures(texte) {
     var s = String(texte || '');
@@ -58,16 +67,17 @@
       var brut = JSON.parse(sessionStorage.getItem(STORE_KEY) || 'null');
       if (brut && brut.key === cartes) return brut;
     } catch (_) {}
-    return { key: cartes, drawId: 'd_' + aleatoire(), tags: [], avant: null, declare: null, choisie: null };
+    return { key: cartes, drawId: 'd_' + aleatoire(), tags: [], espoir: null, released: false, declare: null, choisie: null };
   }
   function sauver() { try { sessionStorage.setItem(STORE_KEY, JSON.stringify(etat)); } catch (_) {} }
+  function lireSession(k, defaut) { try { return sessionStorage.getItem(k) || defaut; } catch (_) { return defaut; } }
 
   // Envois sérialisés : le serveur fusionne chaque envoi avec la ligne existante.
   function envoyer(champs) {
     var corps = Object.assign({
       drawId: etat.drawId,
-      sessionId: (function () { try { return sessionStorage.getItem('oradia_session_id') || null; } catch (_) { return null; } })(),
-      qrngSource: (function () { try { return sessionStorage.getItem('tore_qrng_source') || 'unknown'; } catch (_) { return 'unknown'; } })(),
+      sessionId: lireSession('oradia_session_id', null),
+      qrngSource: lireSession('tore_qrng_source', 'unknown'),
       lang: 'fr'
     }, champs);
     file = file.then(function () {
@@ -78,111 +88,177 @@
     });
   }
 
-  // ── Bloc 1 : ressenti, avant ou pendant la lecture ───────────────────────
+  function puce(texte, actif, onClick, extra) {
+    var b = el('button', Object.assign({ type: 'button', 'aria-pressed': actif ? 'true' : 'false',
+      style: 'cursor:pointer;border-radius:999px;padding:7px 13px;font-size:13.5px;font-family:Georgia,serif;border:1px solid ' + (actif ? OR : 'rgba(212,175,55,0.35)') + ';background:' + (actif ? 'rgba(212,175,55,0.22)' : 'transparent') + ';color:' + (actif ? OR_CLAIR : '#e9e7df') + ';',
+      text: texte }, extra || {}));
+    b.addEventListener('click', onClick);
+    return b;
+  }
+  function marquer(b, actif) {
+    b.setAttribute('aria-pressed', actif ? 'true' : 'false');
+    b.style.background = actif ? 'rgba(212,175,55,0.22)' : 'transparent';
+    b.style.borderColor = actif ? OR : 'rgba(212,175,55,0.35)';
+    b.style.color = actif ? OR_CLAIR : '#e9e7df';
+  }
+
+  // ── Étape 1 : votre lecture, avant l'analyse ─────────────────────────────
+  function injecterStyle() {
+    if (document.getElementById('rs-style')) return;
+    var st = document.createElement('style');
+    st.id = 'rs-style';
+    // Tout ce qui suit l'étape est masqué tant que la personne n'a pas répondu ou passé.
+    st.textContent = 'body.rs-gate #ressenti-mount ~ * { display: none !important; }';
+    document.head.appendChild(st);
+  }
+
   function monter() {
     var racine = document.getElementById('ressenti-mount');
     if (!racine || racine.dataset.pret) return;
     racine.dataset.pret = '1';
-    racine.style.cssText = 'max-width:640px;margin:0 auto 28px;';
+    if (etat.released) return;
+    injecterStyle();
+    document.body.classList.add('rs-gate');
+    racine.style.cssText = 'max-width:680px;margin:0 auto 40px;';
 
-    var carte = el('div', { style: 'padding:20px 20px 16px;background:' + FOND + ';border:1px solid rgba(212,175,55,0.25);border-radius:18px;text-align:center;' });
-    var titre = el('p', { id: 'ressenti-titre', style: 'color:' + OR_CLAIR + ';font-family:\'Cormorant Garamond\',Georgia,serif;font-size:19px;font-weight:600;margin:0 0 4px;',
-      text: 'Avant de lire : qu\'est-ce qui vous habite en ce moment ?' });
-    var facultatif = el('span', { style: 'font-size:12px;font-weight:400;color:rgba(212,175,55,0.5);font-style:italic;margin-left:6px;', text: '(facultatif)' });
-    titre.appendChild(facultatif);
-    var sous = el('p', { id: 'ressenti-sous', style: 'color:rgba(212,175,55,0.6);font-family:\'Cormorant Garamond\',Georgia,serif;font-size:14px;margin:0 0 14px;',
-      text: 'Touchez jusqu\'à 3 mots. Rien à valider : l\'analyse arrive juste en dessous.' });
-    var groupe = el('div', { role: 'group', 'aria-label': 'Votre ressenti, 3 mots au maximum', style: 'display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:10px;' });
+    var carte = el('div', { style: 'padding:22px 20px 18px;background:' + FOND + ';border:1px solid rgba(212,175,55,0.3);border-radius:18px;text-align:center;' });
+    carte.appendChild(el('p', { id: 'rs-titre', tabindex: '-1', style: 'color:' + OR_CLAIR + ';font-family:\'Cormorant Garamond\',Georgia,serif;font-size:21px;font-weight:600;margin:0 0 4px;outline:none;',
+      text: 'Avant l\'analyse : votre propre lecture' }));
+    carte.appendChild(el('p', { style: 'color:rgba(212,175,55,0.65);font-family:\'Cormorant Garamond\',Georgia,serif;font-size:14.5px;margin:0 0 16px;',
+      text: 'Regardez vos cartes ci-dessus. Que vous disent-elles ? Facultatif, une minute au plus. L\'analyse se prépare déjà.' }));
+
+    carte.appendChild(el('p', { style: 'color:#e9e7df;font-size:14px;margin:0 0 8px;', text: 'Ce que vos cartes vous inspirent (3 mots au maximum)' }));
+    var groupe = el('div', { role: 'group', 'aria-label': 'Ce que vos cartes vous inspirent, 3 mots au maximum', style: 'display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:6px;' });
     MOTS.forEach(function (m) {
-      var b = el('button', { type: 'button', 'data-code': m[0], 'aria-pressed': 'false',
-        style: 'cursor:pointer;border-radius:999px;padding:7px 13px;font-size:13.5px;font-family:Georgia,serif;border:1px solid rgba(212,175,55,0.35);background:transparent;color:#e9e7df;transition:background .15s,border-color .15s;',
-        text: m[1] + ' ' + m[2] });
-      b.addEventListener('click', function () { basculer(m[0]); });
+      var b = puce(m[1] + ' ' + m[2], etat.tags.indexOf(m[0]) !== -1, function () { basculerMot(m[0], b); }, { 'data-code': m[0] });
       groupe.appendChild(b);
     });
-    var perso = el('input', { type: 'text', maxlength: '120', 'aria-label': 'Un mot à vous (reste sur votre appareil)',
-      placeholder: 'Un mot à vous, si le cœur vous en dit (il reste sur votre appareil)',
-      style: 'width:100%;max-width:420px;box-sizing:border-box;background:rgba(255,255,255,0.04);border:1px solid rgba(212,175,55,0.2);border-radius:10px;padding:8px 12px;color:#e9e7df;font-size:13px;font-family:Georgia,serif;' });
-    perso.value = (function () { try { return sessionStorage.getItem(STORE_KEY + '_perso') || ''; } catch (_) { return ''; } })();
-    perso.addEventListener('input', function () { try { sessionStorage.setItem(STORE_KEY + '_perso', perso.value); } catch (_) {} });
-    var note = el('p', { id: 'ressenti-note', style: 'color:rgba(200,192,168,0.45);font-size:11.5px;font-style:italic;margin:10px 0 0;',
-      text: 'Facultatif. En touchant un mot, vous contribuez de façon anonyme à l\'étude sur les synchronicités : seuls les mots choisis sont enregistrés, jamais votre texte ni votre e-mail.' });
-    var retour = el('p', { id: 'ressenti-retour', 'aria-live': 'polite', style: 'min-height:1em;color:' + OR + ';font-size:12.5px;margin:8px 0 0;' });
-    var zone = el('div', { id: 'ressenti-reveal' });
+    carte.appendChild(groupe);
+    carte.appendChild(el('p', { id: 'rs-retour', 'aria-live': 'polite', style: 'min-height:1.1em;color:' + OR + ';font-size:12.5px;margin:0 0 10px;' }));
 
-    [titre, sous, groupe, perso, retour, note, zone].forEach(function (n) { carte.appendChild(n); });
-    racine.appendChild(carte);
-    rafraichirPuces();
-  }
-
-  function rafraichirPuces() {
-    var puces = document.querySelectorAll('#ressenti-mount [data-code]');
-    Array.prototype.forEach.call(puces, function (b) {
-      var actif = etat.tags.indexOf(b.getAttribute('data-code')) !== -1;
-      b.setAttribute('aria-pressed', actif ? 'true' : 'false');
-      b.style.background = actif ? 'rgba(212,175,55,0.22)' : 'transparent';
-      b.style.borderColor = actif ? OR : 'rgba(212,175,55,0.35)';
-      b.style.color = actif ? OR_CLAIR : '#e9e7df';
+    carte.appendChild(el('p', { style: 'color:#e9e7df;font-size:14px;margin:6px 0 8px;', text: 'Ce que vous espériez entendre' }));
+    var gEsp = el('div', { role: 'group', 'aria-label': 'Ce que vous espériez entendre', style: 'display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:14px;' });
+    ESPOIRS.forEach(function (e) {
+      var b = puce(e[1], etat.espoir === e[0], function () {
+        etat.espoir = etat.espoir === e[0] ? null : e[0]; sauver();
+        Array.prototype.forEach.call(gEsp.children, function (c) { marquer(c, c.getAttribute('data-esp') === etat.espoir); });
+      }, { 'data-esp': e[0] });
+      gEsp.appendChild(b);
     });
+    carte.appendChild(gEsp);
+
+    var perso = el('textarea', { rows: '2', maxlength: '400', 'aria-label': 'Votre interprétation avec vos mots (reste sur votre appareil)',
+      placeholder: 'Votre interprétation, avec vos mots, si le cœur vous en dit. Elle reste sur votre appareil.',
+      style: 'width:100%;max-width:520px;box-sizing:border-box;background:rgba(255,255,255,0.04);border:1px solid rgba(212,175,55,0.2);border-radius:10px;padding:9px 12px;color:#e9e7df;font-size:13.5px;font-family:Georgia,serif;resize:vertical;' });
+    perso.value = lireSession(STORE_KEY + '_perso', '');
+    perso.addEventListener('input', function () { try { sessionStorage.setItem(STORE_KEY + '_perso', perso.value); } catch (_) {} });
+    carte.appendChild(perso);
+
+    var actions = el('div', { style: 'display:flex;gap:12px;justify-content:center;align-items:center;flex-wrap:wrap;margin-top:16px;' });
+    actions.appendChild(el('button', { type: 'button', id: 'rs-voir',
+      style: 'cursor:pointer;background:linear-gradient(135deg,#d4af37,#f0c75e);color:#051428;border:none;border-radius:50px;padding:11px 30px;font-family:Georgia,serif;font-size:14px;font-weight:700;',
+      text: 'Voir l\'analyse', onclick: function () { liberer(true); } }));
+    actions.appendChild(el('button', { type: 'button', id: 'rs-passer',
+      style: 'cursor:pointer;background:none;border:none;color:rgba(212,175,55,0.65);text-decoration:underline;font-family:Georgia,serif;font-size:13px;',
+      text: 'Passer', onclick: function () { liberer(false); } }));
+    carte.appendChild(actions);
+    carte.appendChild(el('p', { id: 'rs-etat', 'aria-live': 'polite', style: 'color:rgba(200,192,168,0.55);font-size:12px;margin:10px 0 0;', text: 'L\'analyse se prépare…' }));
+    carte.appendChild(el('p', { style: 'color:rgba(200,192,168,0.45);font-size:11.5px;font-style:italic;margin:8px 0 0;',
+      text: 'En répondant, vous contribuez de façon anonyme à l\'étude sur les synchronicités : seuls les mots choisis sont enregistrés, jamais votre texte ni votre e-mail. Une fois l\'analyse affichée, votre lecture ne peut plus être modifiée.' }));
+    racine.appendChild(carte);
   }
 
-  function basculer(code) {
-    var retour = document.getElementById('ressenti-retour');
+  function basculerMot(code, bouton) {
+    var retour = document.getElementById('rs-retour');
     var i = etat.tags.indexOf(code);
     if (i !== -1) etat.tags.splice(i, 1);
     else if (etat.tags.length >= 3) { if (retour) retour.textContent = '3 mots au maximum : retirez-en un pour en choisir un autre.'; return; }
     else etat.tags.push(code);
     if (retour) retour.textContent = '';
-    // « avant lecture » ne se fige qu'au premier toucher, et reste vrai tant qu'aucun mot de l'analyse n'était affiché.
-    if (etat.avant === null) etat.avant = !premierTexteVu;
+    marquer(bouton, etat.tags.indexOf(code) !== -1);
     sauver();
-    rafraichirPuces();
-    clearTimeout(minuterie);
-    minuterie = setTimeout(function () {
-      envoyer({ ressentiTags: etat.tags, avantLecture: etat.avant === true, analyseTags: analyse && analyse.tags.length ? analyse.tags : undefined });
-      afficherRetour();
-    }, 500);
   }
 
-  // ── Bloc 2 : mise en regard après la lecture ─────────────────────────────
-  function afficherRetour() {
-    var zone = document.getElementById('ressenti-reveal');
-    if (!zone || !analyse || !analyse.tags.length) return;
+  // Débloque l'analyse. repondre = true : la lecture est envoyée ; false : rien n'est enregistré.
+  function liberer(repondre) {
+    if (etat.released) return;
+    etat.released = true;
+    if (!repondre) { etat.tags = []; etat.espoir = null; }
+    sauver();
+    if (repondre && (etat.tags.length || etat.espoir)) {
+      envoyer({ ressentiTags: etat.tags, avantLecture: true, espoir: etat.espoir || undefined,
+        analyseTags: analyse && analyse.tags.length && etat.tags.length ? analyse.tags : undefined });
+    }
+    document.body.classList.remove('rs-gate');
+    var racine = document.getElementById('ressenti-mount');
+    if (racine) {
+      var carte = racine.firstChild;
+      if (carte && etat.tags.length) { // la lecture reste visible, figée, au-dessus de l'analyse
+        while (carte.firstChild) carte.removeChild(carte.firstChild);
+        carte.appendChild(el('p', { style: 'color:' + OR_CLAIR + ';font-size:14px;margin:0;', text: 'Votre lecture : ' + lib(etat.tags) }));
+        racine.style.marginBottom = '24px';
+      } else { while (racine.firstChild) racine.removeChild(racine.firstChild); racine.style.margin = '0'; }
+    }
+    var cible = document.getElementById('analysisContent');
+    if (cible && cible.scrollIntoView) {
+      var calme = global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      cible.scrollIntoView({ behavior: calme ? 'auto' : 'smooth', block: 'start' });
+    }
+    afficherComparaison();
+    afficherAlternatives();
+  }
+
+  // ── Étape 2 : comparaison avec l'analyse, après lecture ──────────────────
+  function afficherComparaison() {
+    if (!etat.released || !analyse || !analyse.tags.length || !etat.tags.length) return;
+    var ancre = document.getElementById('alt-readings-mount');
+    if (!ancre) return;
+    var zone = document.getElementById('ressenti-compare');
+    if (!zone) {
+      zone = el('div', { id: 'ressenti-compare', style: 'max-width:760px;margin:20px auto 0;' });
+      ancre.parentNode.insertBefore(zone, ancre);
+    }
     while (zone.firstChild) zone.removeChild(zone.firstChild);
-    if (!etat.tags.length) return;
 
     var communs = etat.tags.filter(function (t) { return analyse.tags.indexOf(t) !== -1; });
-    var lib = function (liste) { return liste.map(function (t) { return LIBELLE[t]; }).join(', '); };
-    var bloc = el('div', { style: 'margin-top:14px;padding-top:14px;border-top:1px solid rgba(212,175,55,0.15);' });
-    bloc.appendChild(el('p', { style: 'color:#e9e7df;font-size:13.5px;margin:0 0 4px;', text: 'Vos mots : ' + lib(etat.tags) }));
-    bloc.appendChild(el('p', { style: 'color:#e9e7df;font-size:13.5px;margin:0 0 6px;', text: 'Tonalités de la lecture : ' + lib(analyse.tags) }));
-    bloc.appendChild(el('p', { style: 'color:' + OR + ';font-size:13px;font-style:italic;margin:0 0 12px;',
-      text: communs.length
-        ? 'En commun : ' + lib(communs) + '.'
-        : 'Rien en commun cette fois : il n\'y a pas de bonne réponse, la lecture ouvre peut-être un autre angle.' }));
-    bloc.appendChild(el('p', { style: 'color:' + OR_CLAIR + ';font-size:14px;margin:0 0 8px;', text: 'Cette lecture est-elle alignée avec ce que vous ressentez ?' }));
+    var d = valence(etat.tags) - valence(analyse.tags);
+    var carte = el('div', { style: 'padding:20px;background:' + FOND + ';border:1px solid rgba(212,175,55,0.25);border-radius:18px;text-align:center;' });
+    carte.appendChild(el('p', { style: 'font-family:\'Cinzel\',serif;font-size:0.7rem;font-weight:700;color:' + OR + ';text-transform:uppercase;letter-spacing:0.07em;margin:0 0 10px;', text: 'Votre lecture et l\'analyse' }));
+    carte.appendChild(el('p', { style: 'color:#e9e7df;font-size:14px;margin:0 0 4px;', text: 'Votre lecture : ' + lib(etat.tags) }));
+    carte.appendChild(el('p', { style: 'color:#e9e7df;font-size:14px;margin:0 0 4px;', text: 'Tonalités de l\'analyse : ' + lib(analyse.tags) }));
+    if (etat.espoir) {
+      var libEsp = ESPOIRS.filter(function (e) { return e[0] === etat.espoir; })[0][1].toLowerCase();
+      carte.appendChild(el('p', { style: 'color:rgba(200,192,168,0.8);font-size:13px;margin:0 0 4px;', text: 'Vous espériez : ' + libEsp }));
+    }
+    var perso = lireSession(STORE_KEY + '_perso', '').trim();
+    if (perso) carte.appendChild(el('p', { style: 'color:rgba(200,192,168,0.8);font-size:13px;font-style:italic;margin:6px 0 4px;', text: 'Vos mots : « ' + perso + ' »' }));
+    carte.appendChild(el('p', { style: 'color:' + OR + ';font-size:13.5px;font-style:italic;margin:10px 0 4px;',
+      text: communs.length ? 'En commun : ' + lib(communs) + '.' : 'Rien en commun cette fois : il n\'y a pas de bonne réponse.' }));
+    carte.appendChild(el('p', { style: 'color:rgba(245,231,161,0.8);font-size:13.5px;margin:0 0 14px;',
+      text: d > SEUIL ? 'Votre lecture est plus lumineuse que celle de l\'analyse. Qu\'avez-vous envie de voir dans ce tirage, et qu\'évitez-vous peut-être de regarder ?'
+        : d < -SEUIL ? 'Votre lecture est plus sombre que celle de l\'analyse. Qu\'est-ce qui, en vous, voit plus de difficulté ?'
+        : 'Votre lecture et l\'analyse vont dans la même tonalité.' }));
+    carte.appendChild(el('p', { style: 'color:' + OR_CLAIR + ';font-size:14px;margin:0 0 8px;', text: 'Cette lecture est-elle alignée avec ce que vous ressentez ?' }));
     var rang = el('div', { style: 'display:flex;gap:8px;justify-content:center;flex-wrap:wrap;' });
     [['oui', 'Ça colle'], ['en_partie', 'En partie'], ['non', 'Autre chose']].forEach(function (o) {
-      var b = el('button', { type: 'button', 'aria-pressed': etat.declare === o[0] ? 'true' : 'false',
-        style: 'cursor:pointer;border-radius:999px;padding:7px 16px;font-size:13px;font-family:Georgia,serif;border:1px solid ' + (etat.declare === o[0] ? OR : 'rgba(212,175,55,0.35)') + ';background:' + (etat.declare === o[0] ? 'rgba(212,175,55,0.22)' : 'transparent') + ';color:#e9e7df;',
-        text: o[1] });
-      b.addEventListener('click', function () { etat.declare = o[0]; sauver(); envoyer({ alignementDeclare: o[0] }); afficherRetour(); });
-      rang.appendChild(b);
+      rang.appendChild(puce(o[1], etat.declare === o[0], function () {
+        etat.declare = o[0]; sauver(); envoyer({ alignementDeclare: o[0] }); afficherComparaison();
+      }));
     });
-    bloc.appendChild(rang);
-    if (etat.declare) bloc.appendChild(el('p', { style: 'color:rgba(212,175,55,0.6);font-size:12px;margin:10px 0 0;', text: 'Merci, c\'est noté.' }));
-    zone.appendChild(bloc);
+    carte.appendChild(rang);
+    if (etat.declare) carte.appendChild(el('p', { style: 'color:rgba(212,175,55,0.6);font-size:12px;margin:10px 0 0;', text: 'Merci, c\'est noté.' }));
+    zone.appendChild(carte);
   }
 
-  // ── Bloc 3 : autres lectures possibles ───────────────────────────────────
+  // ── Autres lectures possibles ────────────────────────────────────────────
   function afficherAlternatives() {
     var racine = document.getElementById('alt-readings-mount');
-    if (!racine || racine.dataset.pret || !analyse || !analyse.lectures.length) return;
+    if (!etat.released || !racine || racine.dataset.pret || !analyse || !analyse.lectures.length) return;
     racine.dataset.pret = '1';
     racine.style.cssText = 'max-width:760px;margin:20px auto 0;';
     var carte = el('div', { style: 'padding:20px;background:' + FOND + ';border:1px solid rgba(212,175,55,0.2);border-radius:18px;' });
     carte.appendChild(el('p', { style: 'font-family:\'Cinzel\',serif;font-size:0.7rem;font-weight:700;color:' + OR + ';text-transform:uppercase;letter-spacing:0.07em;margin:0 0 8px;', text: 'Autres lectures possibles' }));
-    // Texte fixe, écrit par vous et non par le modèle : la transparence ne dépend pas de l'IA.
+    // Texte fixe de l'interface, pas du modèle : la transparence ne dépend pas de l'IA.
     carte.appendChild(el('p', { style: 'color:rgba(200,192,168,0.75);font-size:13px;font-style:italic;margin:0 0 14px;',
       text: 'La lecture ci-dessus n\'est qu\'une façon de lire ce tirage. Voici deux autres angles, proposés comme pistes de réflexion et non comme un verdict : aucun n\'est « le bon ».' }));
     analyse.lectures.forEach(function (l) {
@@ -194,17 +270,10 @@
     carte.appendChild(el('p', { style: 'color:' + OR_CLAIR + ';font-size:14px;margin:14px 0 8px;text-align:center;', text: 'Laquelle vous parle le plus ?' }));
     var rang = el('div', { id: 'alt-choix', style: 'display:flex;gap:8px;justify-content:center;flex-wrap:wrap;' });
     [['A', 'Celle du dessus']].concat(analyse.lectures.map(function (l) { return [l.cle, 'Lecture ' + l.cle]; })).forEach(function (o) {
-      var b = el('button', { type: 'button', 'data-lecture': o[0], 'aria-pressed': etat.choisie === o[0] ? 'true' : 'false',
-        style: 'cursor:pointer;border-radius:999px;padding:7px 16px;font-size:13px;font-family:Georgia,serif;border:1px solid rgba(212,175,55,0.35);background:' + (etat.choisie === o[0] ? 'rgba(212,175,55,0.22)' : 'transparent') + ';color:#e9e7df;',
-        text: o[1] });
-      b.addEventListener('click', function () {
+      var b = puce(o[1], etat.choisie === o[0], function () {
         etat.choisie = o[0]; sauver(); envoyer({ lectureChoisie: o[0], altShown: true });
-        Array.prototype.forEach.call(rang.children, function (c) {
-          var on = c.getAttribute('data-lecture') === o[0];
-          c.setAttribute('aria-pressed', on ? 'true' : 'false');
-          c.style.background = on ? 'rgba(212,175,55,0.22)' : 'transparent';
-        });
-      });
+        Array.prototype.forEach.call(rang.children, function (c) { marquer(c, c.getAttribute('data-lecture') === o[0]); });
+      }, { 'data-lecture': o[0] });
       rang.appendChild(b);
     });
     carte.appendChild(rang);
@@ -214,30 +283,25 @@
   // ── API publique, appelée depuis tore-analysis.html ──────────────────────
   function init() {
     if (etat) return;
-    etat = charger();
-    sauver();
-    monter();
+    try { etat = charger(); sauver(); monter(); }
+    catch (_) { document.body.classList.remove('rs-gate'); } // en cas de souci, l'analyse reste toujours accessible
   }
 
-  function onFirstText() { premierTexteVu = true; }
+  function onFirstText() {
+    var s = document.getElementById('rs-etat');
+    if (s) s.textContent = 'L\'analyse est en cours d\'écriture…';
+  }
 
   // data : réponse de /api/analyse-tirage ({ analysis, tonalites }).
   function onAnalysis(data) {
     try {
       init();
-      premierTexteVu = true;
       var tags = Array.isArray(data && data.tonalites) ? data.tonalites : [];
       analyse = { tags: tags, lectures: extraireLectures(data && data.analysis) };
-      var titre = document.getElementById('ressenti-titre');
-      if (titre && etat.avant === null) {
-        // L'analyse est déjà lue : le même bloc devient un ressenti « après lecture » (compté à part).
-        titre.firstChild.textContent = 'Et maintenant, qu\'est-ce que cette lecture éveille en vous ? ';
-        var sous = document.getElementById('ressenti-sous');
-        if (sous) sous.textContent = 'Touchez jusqu\'à 3 mots, si vous le souhaitez.';
-      }
-      // Consentement par l'action : sans mot touché, rien n'est envoyé au serveur.
-      if (tags.length && etat.tags.length) envoyer({ analyseTags: tags });
-      afficherRetour();
+      var s = document.getElementById('rs-etat');
+      if (s) s.textContent = 'L\'analyse est prête.';
+      if (etat.released && tags.length && etat.tags.length) envoyer({ analyseTags: tags });
+      afficherComparaison();
       afficherAlternatives();
     } catch (_) { /* jamais bloquant */ }
   }

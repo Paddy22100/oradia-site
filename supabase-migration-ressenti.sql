@@ -56,5 +56,9 @@ CREATE INDEX IF NOT EXISTS idx_ressenti_alignement_session ON ressenti_alignemen
 -- Accès uniquement via service_role (fonctions serverless), comme synchronicity_responses.
 ALTER TABLE ressenti_alignement ENABLE ROW LEVEL SECURITY;
 
+-- Ajout (décembre 2026) : ce que la personne espérait entendre, saisi avant la lecture.
+ALTER TABLE ressenti_alignement
+  ADD COLUMN IF NOT EXISTS espoir text CHECK (espoir IN ('rassurant','stimulant','bousculant','aucun'));
+
 -- Contrôle rapide après exécution (doit renvoyer 0 ligne, la table est vide) :
 -- SELECT count(*) FROM ressenti_alignement;

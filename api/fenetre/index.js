@@ -7,7 +7,7 @@
 import { createClient } from '@supabase/supabase-js';
 import jwt from 'jsonwebtoken';
 import { classerRetour } from '../../lib/retours-classification.js';
-import { normaliserTags, jaccard } from '../../lib/ressenti-stats.js';
+import { normaliserTags, jaccard, ESPOIRS } from '../../lib/ressenti-stats.js';
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -324,6 +324,7 @@ async function handleRessenti(req, res) {
   if (['oui', 'en_partie', 'non'].includes(body.alignementDeclare)) patch.alignement_declare = body.alignementDeclare;
   if (['A', 'B', 'C'].includes(body.lectureChoisie)) patch.lecture_choisie = body.lectureChoisie;
   if (body.altShown === true) patch.alt_readings_shown = true;
+  if (ESPOIRS.includes(body.espoir)) patch.espoir = body.espoir;
   if (typeof body.sessionId === 'string' && body.sessionId.trim()) patch.session_id = body.sessionId.trim().slice(0, 100);
   patch.qrng_source = QUANTUM_SOURCES.includes(body.qrngSource) ? body.qrngSource : 'fallback';
   patch.lang = body.lang === 'en' ? 'en' : 'fr';

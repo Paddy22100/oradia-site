@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   TONALITES, normaliserTags, extraireTonalites, extraireLectures,
-  jaccard, mulberry32, testPermutation, computeRessentiStats
+  jaccard, mulberry32, testPermutation, computeRessentiStats, valence
 } = require('../lib/ressenti-stats.js');
 
 test('normaliserTags garde les codes valides, sans doublon, 3 au maximum', () => {
@@ -104,4 +104,26 @@ test('computeRessentiStats supporte des listes vides', () => {
   const s = computeRessentiStats([], [], [], ['anu'], { permutations: 10 });
   assert.equal(s.totalRecus, 0);
   assert.equal(s.alignementTous.p, null);
+});
+
+test('valence : échelle de -1 (difficile) à +1 (lumineux)', () => {
+  assert.equal(valence(['joie', 'elan']), 1);
+  assert.equal(valence(['peur', 'doute']), -1);
+  assert.equal(valence(['joie', 'peur']), 0);
+  assert.equal(valence(['attente']), 0);
+  assert.equal(valence([]), null);
+});
+
+test('écart de tonalité et lecture qui arrange selon l\'espoir', () => {
+  const rows = [
+    { qrng_source: 'anu', ressenti_tags: ['joie', 'elan'], analyse_tags: ['doute', 'tension'], espoir: 'rassurant' },
+    { qrng_source: 'anu', ressenti_tags: ['peur'], analyse_tags: ['joie'], espoir: 'rassurant' },
+    { qrng_source: 'anu', ressenti_tags: ['doute'], analyse_tags: ['doute'], espoir: 'aucun' }
+  ];
+  const s = computeRessentiStats(rows, [], [], ['anu'], { permutations: 10, rng: mulberry32(3) });
+  assert.equal(s.ecartTonalite.plusLumineuse, 1);
+  assert.equal(s.ecartTonalite.plusSombre, 1);
+  assert.equal(s.ecartTonalite.proche, 1);
+  assert.deepEqual(s.ecartParEspoir.rassurant, { n: 2, plusLumineuse: 1, plusSombre: 1, proche: 0 });
+  assert.equal(s.ecartParEspoir.aucun.proche, 1);
 });

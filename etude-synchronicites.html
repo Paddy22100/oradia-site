@@ -102,6 +102,23 @@
         </div>
       </div>
 
+      <!-- Votre lecture contre celle de l'analyse -->
+      <div class="mb-16" id="ressenti-etude">
+        <h2 class="cinzel text-xl sm:text-2xl font-bold gold-gradient mb-2">Votre lecture contre celle de l'analyse</h2>
+        <p class="text-light-gold/50 text-sm mb-6">Avant de lire l'analyse, les personnes qui le souhaitent choisissent jusqu'à trois mots pour dire ce que leurs cartes leur inspirent. Nous comparons ensuite ces mots à la tonalité de l'analyse, rédigée sans connaître leur réponse. Pour savoir si l'accord observé dépasse le hasard, nous refaisons le calcul en redistribuant les analyses au hasard entre les personnes : seul un écart net avec ce « hasard » compte. Aucune conclusion n'est affichée avant 30 paires.</p>
+        <div class="grid grid-cols-2 gap-4">
+          <div class="stat-card rounded-2xl p-6 text-center">
+            <p class="big-stat font-bold text-gold" id="stat-ressenti-n">—</p>
+            <p class="text-light-gold/50 text-xs uppercase tracking-wider mt-2">Lectures comparées</p>
+          </div>
+          <div class="stat-card rounded-2xl p-6 text-center">
+            <p class="big-stat font-bold text-gold" id="stat-ressenti-accord">—</p>
+            <p class="text-light-gold/50 text-xs uppercase tracking-wider mt-2" id="stat-ressenti-accord-sub">Accord mesuré</p>
+          </div>
+        </div>
+        <p class="text-light-gold/60 text-sm mt-4" id="ressenti-confort"></p>
+      </div>
+
       <!-- Distribution des scores -->
       <div class="mb-16">
         <h2 class="cinzel text-xl sm:text-2xl font-bold gold-gradient mb-2">Intensité des synchronicités ressenties</h2>
@@ -179,6 +196,23 @@
           const ri = res.resonanceImmediate || {};
           document.getElementById('stat-resonance-immediate').textContent = ri.avgScore != null ? ri.avgScore : '—';
           document.getElementById('stat-resonance-immediate-count').textContent = ri.total || 0;
+
+          // Votre lecture contre celle de l'analyse (agrégats anonymes, verdict seulement à partir de 30 paires)
+          const rs = res.ressenti || {};
+          const rsAl = rs.alignement || {};
+          document.getElementById('stat-ressenti-n').textContent = rs.avecDeuxCotes || 0;
+          if (rsAl.reel != null && rsAl.hasard != null) {
+            document.getElementById('stat-ressenti-accord').textContent = `${Math.round(rsAl.reel * 100)}%`;
+            document.getElementById('stat-ressenti-accord-sub').textContent = `contre ${Math.round(rsAl.hasard * 100)}% attendu par hasard`;
+          } else {
+            document.getElementById('stat-ressenti-accord').textContent = '—';
+            document.getElementById('stat-ressenti-accord-sub').textContent = 'pas encore assez de lectures';
+          }
+          const rsE = rs.ecartTonalite || {};
+          const rsEtot = (rsE.plusLumineuse || 0) + (rsE.plusSombre || 0) + (rsE.proche || 0);
+          document.getElementById('ressenti-confort').textContent = rsEtot >= 30
+            ? `Tonalité de la lecture personnelle par rapport à l'analyse : plus lumineuse ${Math.round(rsE.plusLumineuse / rsEtot * 100)}%, plus sombre ${Math.round(rsE.plusSombre / rsEtot * 100)}%, proche ${Math.round(rsE.proche / rsEtot * 100)}%.`
+            : '';
 
           const resCounts = d.resonanceCounts || {};
           const resTotal = Object.values(resCounts).reduce((a, b) => a + b, 0);

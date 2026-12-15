@@ -4749,7 +4749,7 @@ async function handleData(req, res) {
       const { computeRessentiStats } = require('../../lib/ressenti-stats.js');
       const { data: ressRows, error: ressErr } = await supabase
         .from('ressenti_alignement')
-        .select('session_id, qrng_source, ressenti_tags, ressenti_avant_lecture, analyse_tags, alignement_declare, lecture_choisie, alt_readings_shown')
+        .select('session_id, qrng_source, ressenti_tags, ressenti_avant_lecture, analyse_tags, alignement_declare, lecture_choisie, alt_readings_shown, espoir')
         .limit(20000);
       if (ressErr) {
         // Table absente (migration non exécutée) : jeu vide plutôt qu'une 500.
@@ -9743,13 +9743,37 @@ Réponds en français, sans tiret long, format markdown compact.`
         }
       } catch (_) {}
 
+      // Ressenti avant lecture contre analyse : agrégats seulement (aucune ligne individuelle).
+      // Le verdict n'est montré qu'à partir de 30 paires, pour ne pas surinterpréter.
+      let ressenti = null;
+      try {
+        const { computeRessentiStats } = require('../../lib/ressenti-stats.js');
+        const { data: rRows, error: rErr } = await sbSync
+          .from('ressenti_alignement')
+          .select('qrng_source, ressenti_tags, analyse_tags, alignement_declare, lecture_choisie, espoir')
+          .limit(5000);
+        if (!rErr && Array.isArray(rRows)) {
+          const st = computeRessentiStats(rRows, [], [], QUANTUM_SOURCES, { permutations: 300 });
+          const al = st.alignementTous || {};
+          ressenti = {
+            total: st.totalValides,
+            avecDeuxCotes: st.avecDeuxCotes,
+            alignement: al.n >= 30 ? { n: al.n, reel: al.reel, hasard: al.hasard, p: al.p } : { n: al.n, reel: null, hasard: null, p: null },
+            declare: st.declare,
+            ecartTonalite: st.ecartTonalite,
+            lecture: st.lecture
+          };
+        }
+      } catch (_) {}
+
       // Pas de cache : la page publique de l'étude doit refléter les données en temps réel.
       res.setHeader('Cache-Control', 'no-store');
       return res.status(200).json({
         success: true,
         totalTirages,
         data: { total: anuRows.length, avgScore, scoreDistrib, typeCounts, resonanceCounts },
-        resonanceImmediate
+        resonanceImmediate,
+        ressenti
       });
     }
 
