@@ -1064,20 +1064,25 @@ function defaultLogistics() {
       { k: 'Référence', v: 'Packing list Whatz du 03/12/2026, facture W1-BP202600918' }
     ],
     transport: {
-      priceMode: 'a_confirmer',
+      priceMode: 'ttc',
+      vatRate: 20,
       kv: [
         { k: 'Transitaire', v: 'Cargo Logistic (CLL), Dinan' },
         { k: 'Devis reçu le', v: '14/12/2026 : groupage maritime (LCL) FOB Shanghai → Le Havre → livraison à Trévron (22100)' },
-        { k: 'Validité du devis', v: 'À confirmer (question posée le 16/12/2026)' },
+        { k: 'Validité du devis', v: 'Jusqu\'au 31/12/2026, actualisé à l\'expédition (montants estimés). Réponse de Gaël du 16/12/2026.' },
+        { k: 'Livraison', v: 'Camion avec hayon, confirmé le 16/12/2026' },
+        { k: 'TVA du transitaire', v: '20 % en sus sur handling, dédouanement, taxe TID et livraison (126 €). Fret et frais au Havre : net/net, sans TVA.' },
+        { k: 'Avance des droits et TVA', v: 'CLL avancera les droits de douane et la TVA à l\'import, puis les refacturera (crédit d\'enlèvement : 20 €).' },
         { k: 'Temps de transit', v: '34 à 35 jours. Départs indicatifs : 19/12/2026, 26/12/2026, 02/01/2027, 09/01/2027. Départ réel prévu au printemps 2027.' }
       ],
       lines: [
-        { id: 'fret', label: 'Fret maritime LCL Shanghai → Le Havre', amount: 378, status: 'confirme', customsValue: true },
-        { id: 'handling', label: 'Handling', amount: 90, status: 'confirme', customsValue: false },
-        { id: 'arrivee', label: 'Frais à l\'arrivée au Havre (THC, ISPS, documentation, handling)', amount: 221, status: 'confirme', customsValue: false },
-        { id: 'dedouanement', label: 'Dédouanement import au Havre', amount: 150, status: 'confirme', customsValue: false },
-        { id: 'tid', label: 'Taxe TID', amount: 25, status: 'confirme', customsValue: false },
-        { id: 'livraison', label: 'Livraison Le Havre → Trévron (22100)', amount: 365, status: 'confirme', customsValue: false }
+        { id: 'fret', label: 'Fret maritime LCL Shanghai → Le Havre (net/net)', amount: 378, status: 'estime', customsValue: true, vat: false },
+        { id: 'handling', label: 'Handling', amount: 90, status: 'estime', customsValue: false, vat: true },
+        { id: 'arrivee', label: 'Frais à l\'arrivée au Havre (THC, ISPS, documentation, handling) (net/net)', amount: 221, status: 'estime', customsValue: false, vat: false },
+        { id: 'dedouanement', label: 'Dédouanement import au Havre', amount: 150, status: 'estime', customsValue: false, vat: true },
+        { id: 'tid', label: 'Taxe TID', amount: 25, status: 'estime', customsValue: false, vat: true },
+        { id: 'livraison', label: 'Livraison Le Havre → Trévron (22100), camion avec hayon', amount: 365, status: 'estime', customsValue: false, vat: true },
+        { id: 'credit', label: 'Crédit d\'enlèvement (avance des droits et taxes par CLL)', amount: 20, status: 'estime', customsValue: false, vat: false }
       ]
     },
     douane: {
@@ -1102,7 +1107,8 @@ function defaultLogistics() {
       { id: 'douane', name: 'Infos Douane Service', org: 'Douane', role: 'Code de nomenclature, droits, TVA', email: 'ids@douane.finances.gouv.fr', tel: '0 800 94 40 40', url: '', note: '' }
     ],
     actions: [
-      { id: 'a-gael', label: 'Réponse de Gaël (Cargo Logistic)', note: 'Questions envoyées le 16/12/2026 : montants HT ou TTC ? camion avec hayon inclus ? durée de validité du devis ? que couvre le poste « dédouanement 150 € » ?', due: '', done: false },
+      { id: 'a-gael', label: 'Réponse de Gaël (Cargo Logistic)', note: 'Questions du 16/12/2026 résolues le même jour : hayon confirmé, devis valable jusqu\'au 31/12/2026 puis actualisé à l\'expédition, TVA 20 % en sus sur handling, dédouanement, TID et livraison, fret et frais au Havre net/net.', due: '', done: true },
+      { id: 'a-gael-tva', label: 'TVA sur le crédit d\'enlèvement (20 €) : question à Gaël', note: 'Pas encore tranché : compté sans TVA pour l\'instant (total transport 1 375 € TTC).', due: '', done: false },
       { id: 'a-douane', label: 'Réponse d\'Infos Douane Service', note: 'Envoyé le 16/12/2026 : code de nomenclature, taux de droits, base de la TVA, normes éventuelles.', due: '', done: false },
       { id: 'a-whatz', label: 'Confirmation finale du colisage et des dimensions du coffret par Whatz (Yolanda)', note: '', due: '', done: false },
       { id: 'a-age', label: 'Vérifier la mention d\'âge (14+ en UE) sur le jeu', note: 'Sinon la douane peut demander un rapport de test en laboratoire.', due: '', done: false },
@@ -1153,7 +1159,8 @@ function sanitizeLogistics(input) {
         label: logiStr(l && l.label, 200),
         amount: Math.min(Math.max(logiNum(l && l.amount, 0), 0), 1000000),
         status: logiOneOf(l && l.status, LOGI_STATUS_AMOUNT, 'estime'),
-        customsValue: !!(l && l.customsValue)
+        customsValue: !!(l && l.customsValue),
+        vat: !!(l && l.vat)
       }))
     : d.transport.lines;
 
@@ -1169,6 +1176,7 @@ function sanitizeLogistics(input) {
     colisage: logiCleanKv(x.colisage, d.colisage),
     transport: {
       priceMode: logiOneOf(t.priceMode, LOGI_PRICE_MODES, d.transport.priceMode),
+      vatRate: Math.min(Math.max(logiNum(t.vatRate, d.transport.vatRate), 0), 100),
       kv: logiCleanKv(t.kv, d.transport.kv),
       lines
     },

@@ -7091,7 +7091,9 @@
                 const d = data.data;
                 const lines = (d.transport && d.transport.lines) || [];
                 const sum = (arr) => arr.reduce((s, l) => s + (Number(l.amount) || 0), 0);
-                const freight = sum(lines);
+                const trVat = Number.isFinite(Number(d.transport && d.transport.vatRate)) ? Number(d.transport.vatRate) : 20;
+                // Fret du calculateur = transport TTC (TVA du transitaire non récupérable)
+                const freight = sum(lines) + lines.reduce((s, l) => s + (l.vat ? (Number(l.amount) || 0) * trVat / 100 : 0), 0);
                 if (!(freight > 0)) { _calcLogi = null; return; }
                 const rawDuty = d.douane ? d.douane.dutyRate : null;
                 _calcLogi = {
@@ -16566,7 +16568,11 @@
             const fobUsd = Number(d.fobUsd && d.fobUsd['1000']) || 0;
             const fob = fobUsd * rate * QTY;
             const lines = (d.transport && d.transport.lines) || [];
-            const transport = lines.reduce((s, l) => s + (Number(l.amount) || 0), 0);
+            // Transport TTC : la TVA du transitaire (lignes cochées « TVA en sus ») n'est pas récupérable (franchise de TVA).
+            const trVatRate = Number.isFinite(Number(d.transport && d.transport.vatRate)) ? Number(d.transport.vatRate) : 20;
+            const transportHt = lines.reduce((s, l) => s + (Number(l.amount) || 0), 0);
+            const transportVat = lines.reduce((s, l) => s + (l.vat ? (Number(l.amount) || 0) * trVatRate / 100 : 0), 0);
+            const transport = transportHt + transportVat;
             const customsFreight = lines.reduce((s, l) => s + (l.customsValue ? (Number(l.amount) || 0) : 0), 0);
             const customsValue = fob + customsFreight;
             const dg = d.douane || {};
@@ -16576,7 +16582,7 @@
             const vat = (customsValue + (duties || 0)) * vatRate / 100;
             const total = fob + transport + (duties || 0) + vat;
             return {
-                qty: QTY, fob, transport, customsValue, duties, vat, vatRate, total,
+                qty: QTY, fob, transport, transportHt, transportVat, customsValue, duties, vat, vatRate, total,
                 perUnit: { fob: fob / QTY, transport: transport / QTY, duties: duties === null ? null : duties / QTY, vat: vat / QTY, total: total / QTY },
                 incomplete: !hasDuty,
                 transportEstimated: lines.some(l => l.status !== 'confirme')
@@ -16636,7 +16642,7 @@
 
         const LOGI_RENDER = { 'transport.lines': () => renderLogiCosts(), contacts: () => renderLogiContacts(), actions: () => renderLogiActions() };
         const LOGI_NEW = {
-            'transport.lines': () => ({ id: 'l' + Date.now().toString(36), label: '', amount: 0, status: 'estime', customsValue: false }),
+            'transport.lines': () => ({ id: 'l' + Date.now().toString(36), label: '', amount: 0, status: 'estime', customsValue: false, vat: false }),
             contacts: () => ({ id: 'c' + Date.now().toString(36), name: '', org: '', role: '', email: '', tel: '', url: '', note: '' }),
             actions: () => ({ id: 'a' + Date.now().toString(36), label: '', note: '', due: '', done: false })
         };
@@ -16696,7 +16702,10 @@
                     <div class="col-span-12 md:col-span-5">${logiInput(p + '.label', { ph: 'Poste', label: 'Poste de transport' })}</div>
                     <div class="col-span-5 md:col-span-2">${logiInput(p + '.amount', { type: 'number', step: '0.01', min: 0, label: 'Montant en euros' })}</div>
                     <div class="col-span-7 md:col-span-2">${logiSelect(p + '.status', [['confirme', 'Confirmé'], ['estime', 'Estimé']])}</div>
-                    <label class="col-span-9 md:col-span-2 flex items-center gap-2 text-xs text-light-gold/60 cursor-pointer"><input type="checkbox" class="accent-gold" ${l.customsValue ? 'checked' : ''} onchange="logiEdit('${p}.customsValue', this, 'bool')"> Valeur en douane</label>
+                    <div class="col-span-9 md:col-span-2 flex flex-col gap-1 text-xs text-light-gold/60">
+                        <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="accent-gold" ${l.vat ? 'checked' : ''} onchange="logiEdit('${p}.vat', this, 'bool'); logiRenderSummary()"> TVA en sus</label>
+                        <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" class="accent-gold" ${l.customsValue ? 'checked' : ''} onchange="logiEdit('${p}.customsValue', this, 'bool')"> Valeur en douane</label>
+                    </div>
                     <div class="col-span-3 md:col-span-1 text-right">${logiRemoveBtn('transport.lines', i)}</div>
                 </div>`;
             }).join('');
@@ -16719,11 +16728,11 @@
                 <div class="mb-5">
                     <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
                         <h5 class="text-gold/80 font-semibold text-sm">Devis du transitaire (en euros)</h5>
-                        <div class="w-48">${logiSelect('transport.priceMode', [['a_confirmer', 'HT ou TTC : à confirmer'], ['ht', 'Montants HT'], ['ttc', 'Montants TTC']])}</div>
+                        <div class="flex items-center gap-2 text-xs text-light-gold/50"><span>TVA du transitaire (%)</span><div class="w-20">${logiInput('transport.vatRate', { type: 'number', step: '0.1', min: 0, label: 'Taux de TVA du transitaire' })}</div></div>
                     </div>
                     <div class="space-y-2">${lineRows}</div>
                     <button type="button" onclick="logiAdd('transport.lines')" class="${LOGI_BTN} mt-3"><i class="fas fa-plus mr-1"></i>Ajouter un poste</button>
-                    <p class="text-light-gold/30 text-xs mt-2">La case « Valeur en douane » indique les postes ajoutés au prix FOB pour calculer droits et TVA à l'import (par défaut : le fret maritime seul). À confirmer avec la douane.</p>
+                    <p class="text-light-gold/30 text-xs mt-2">« TVA en sus » : la TVA du transitaire s'ajoute au montant et n'est pas récupérable. « Valeur en douane » : poste ajouté au prix FOB pour calculer droits et TVA à l'import (par défaut : le fret maritime seul). À confirmer avec la douane.</p>
                 </div>
 
                 <div class="mb-5 bg-[rgba(5,20,40,0.5)] border border-gold/15 rounded-xl p-4">
@@ -16751,7 +16760,7 @@
             const u = c.perUnit;
             const fobKind = _logi.fobStatus === 'confirme' ? 'confirme' : 'estime';
             const trKind = c.transportEstimated ? 'estime' : 'confirme';
-            const modeTxt = { a_confirmer: 'HT ou TTC à confirmer', ht: 'montants HT', ttc: 'montants TTC' }[_logi.transport.priceMode];
+            const modeTxt = `TTC : ${logiEur(c.transportHt)} HT + ${logiEur(c.transportVat)} de TVA`;
             const row = (label, unit, total, badge, hint) => `<tr class="border-b border-gold/10">
                 <td class="py-2 pr-3 text-light-gold/80">${label}${hint ? `<div class="text-light-gold/30 text-xs">${hint}</div>` : ''}</td>
                 <td class="py-2 pr-3 text-right whitespace-nowrap">${unit}</td>
@@ -16770,7 +16779,7 @@
                         <tr><td class="pt-3 pr-3 text-gold font-semibold">Total</td><td class="pt-3 pr-3 text-right text-gold font-semibold whitespace-nowrap">${logiEur(u.total)}</td><td class="pt-3 pr-3 text-right text-gold font-semibold whitespace-nowrap">${logiEur(c.total)}</td><td class="pt-3 text-right">${totalBadge}</td></tr>
                     </tbody>
                 </table></div>
-                ${_logi.transport.priceMode === 'ht' ? '<p class="text-orange-300/80 text-xs mt-2"><i class="fas fa-triangle-exclamation mr-1"></i>Montants du transitaire en HT : une TVA peut s\'y ajouter et ne serait pas récupérable (franchise de TVA).</p>' : ''}`;
+`;
         }
 
         // ── Actions en attente ──

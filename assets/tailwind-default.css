@@ -3092,6 +3092,10 @@ video {
   background-color: rgb(250 204 21 / 0.1);
 }
 
+.bg-yellow-400\/70 {
+  background-color: rgb(250 204 21 / 0.7);
+}
+
 .bg-yellow-500\/10 {
   background-color: rgb(234 179 8 / 0.1);
 }

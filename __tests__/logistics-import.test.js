@@ -59,7 +59,9 @@ test('sanitize : borne et nettoie les valeurs reçues', () => {
   });
   assert.strictEqual(d.rate, 10);
   assert.strictEqual(d.fobUsd['1000'], 0);
-  assert.strictEqual(d.transport.priceMode, 'a_confirmer');
+  assert.strictEqual(d.transport.priceMode, 'ttc');
+  assert.strictEqual(d.transport.vatRate, 20);
+  assert.strictEqual(d.transport.lines[0].vat, false);
   assert.strictEqual(d.transport.lines[0].label.length, 200);
   assert.strictEqual(d.transport.lines[0].amount, 12.5);
   assert.strictEqual(d.transport.lines[0].status, 'estime');
@@ -123,4 +125,29 @@ test('calcul : cocher un poste l\'ajoute à la base, le taux de change et les st
   const c = logiCompute(d);
   close(c.fob, 10000);
   assert.strictEqual(c.transportEstimated, true);
+});
+
+test('calcul : transport TTC, la TVA du transitaire s\'ajoute aux lignes cochées « TVA en sus »', () => {
+  const d = fake();
+  d.transport.vatRate = 20;
+  d.transport.lines[1].vat = true; // poste B (50) : +10
+  d.transport.lines[2].vat = true; // poste C (30) : +6
+  const c = logiCompute(d);
+  assert.strictEqual(c.transportHt, 180);
+  close(c.transportVat, 16);
+  close(c.transport, 196);
+  close(c.customsValue, 20100); // la TVA du transitaire n'entre pas dans la valeur en douane
+  close(c.total, 20000 + 196 + 0 + (20100 * 0.2));
+  d.transport.vatRate = 0;
+  close(logiCompute(d).transport, 180);
+});
+
+test('défauts : le devis du transitaire est cohérent (HT, TVA sur 4 postes, total TTC)', () => {
+  const d = defaultLogistics();
+  const c = logiCompute(d);
+  assert.strictEqual(d.transport.lines.filter(l => l.vat).length, 4);
+  assert.ok(d.transport.lines.every(l => l.status === 'estime'));
+  assert.ok(Math.abs(c.transport - (c.transportHt + c.transportVat)) < 1e-9);
+  assert.ok(c.transportVat > 0 && c.transport > c.transportHt);
+  assert.strictEqual(d.actions.filter(a => !a.done).length >= 1, true);
 });
