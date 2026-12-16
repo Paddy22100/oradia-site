@@ -8791,9 +8791,17 @@
             }
             if (data.noTransactionRow) {
                 const lines = (data.noTransactionRowDetails || []).map(d =>
-                    `<li>${escapeHtmlFront(d.paymentIntentId)} — ${new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(d.amount)} : précommande/don trouvé, mais aucune ligne dans "Transactions" (source_ref ${escapeHtmlFront(d.sessionId)}) — clique "Resynchroniser l'historique" puis relance</li>`
+                    `<li>${escapeHtmlFront(d.paymentIntentId)} — ${new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(d.amount)} : aucune ligne de comptabilité n'est reliée à ce paiement. Vérifiez-le dans Stripe : si c'est une vraie vente, cliquez sur « Importer » puis relancez, ou ajoutez-la avec « Ajouter ».</li>`
                 ).join('');
-                parts.push(`<p class="mt-2 font-semibold">${data.noTransactionRow} paiement(s) trouvé(s) mais sans ligne dans le journal des transactions :</p><ul class="list-disc list-inside text-xs opacity-80">${lines}</ul>`);
+                parts.push(`<p class="mt-2 font-semibold">${data.noTransactionRow} paiement(s) à vérifier, sans ligne dans le journal des transactions :</p><ul class="list-disc list-inside text-xs opacity-80">${lines}</ul>`);
+            }
+            const ign = data.ignored || {};
+            const nExclu = ign.exclu || 0, nRemb = ign.rembourse || 0;
+            if (nExclu || nRemb) {
+                const bits = [];
+                if (nExclu) bits.push(`${nExclu} paiement${nExclu > 1 ? 's' : ''} de test (adresse exclue de la comptabilité)`);
+                if (nRemb) bits.push(`${nRemb} paiement${nRemb > 1 ? 's' : ''} remboursé${nRemb > 1 ? 's' : ''}`);
+                parts.push(`<p class="mt-2 text-xs opacity-60">Sans ligne, et c'est normal : ${bits.join(' et ')}.</p>`);
             }
             return parts.join('');
         }

@@ -364,9 +364,12 @@ function normalizeCsvHeader(h) {
 //    ce PaymentIntent directement sur la ligne transactions au moment de l'inscription.
 // Partagé entre l'import CSV (stripe-payments-import) et la synchronisation live
 // (stripe-fees-sync) pour ne jamais avoir deux implémentations du même rattachement.
-async function matchAndApplyStripeFees(supabase, rows) {
+async function matchAndApplyStripeFees(supabase, rows, ignoreFn) {
   const ids = [...new Set(rows.map(r => r.id).filter(Boolean))];
-  if (rows.length === 0) return { matched: 0, updated: 0, unmatched: 0, unmatchedDetails: [], noTransactionRow: 0, noTransactionRowDetails: [] };
+  if (rows.length === 0) return { matched: 0, updated: 0, unmatched: 0, unmatchedDetails: [], noTransactionRow: 0, noTransactionRowDetails: [], ignored: {} };
+  // ignoreFn (facultatif) : pour un paiement SANS ligne de transactions, renvoie un motif (« rembourse »,
+  // « exclu ») quand l'absence est normale ; il est alors compté à part au lieu d'être signalé.
+  const ignored = {};
 
   const [{ data: preRows }, { data: donRows }] = await Promise.all([
     ids.length ? supabase.from('preorders').select('payment_intent_id, stripe_session_id').in('payment_intent_id', ids) : { data: [] },
@@ -411,8 +414,11 @@ async function matchAndApplyStripeFees(supabase, rows) {
         .eq('payment_intent_id', r.id);
       if (!error && c) count += c;
     }
+    const ignoreReason = !count && typeof ignoreFn === 'function' ? ignoreFn(r) : null;
     if (count) {
       updated += count;
+    } else if (ignoreReason) {
+      ignored[ignoreReason] = (ignored[ignoreReason] || 0) + 1;
     } else {
       noTransactionRow += 1;
       if (noTransactionRowDetails.length < 20) noTransactionRowDetails.push({ paymentIntentId: r.id, ref: candidateRefs[0] || null, amount });
@@ -423,7 +429,8 @@ async function matchAndApplyStripeFees(supabase, rows) {
     matched: rows.length - unmatched,
     updated,
     unmatched, unmatchedDetails,
-    noTransactionRow, noTransactionRowDetails
+    noTransactionRow, noTransactionRowDetails,
+    ignored
   };
 }
 
@@ -3628,8 +3635,13 @@ async function handleData(req, res) {
           return res.status(502).json({ error: `API Stripe injoignable : ${result.error}` });
         }
 
-        const rows = result.details.map(d => ({ id: d.paymentIntentId, directRef: d.invoiceId, fee: d.feeEur, amount: d.amountEur }));
-        const { matched, updated, unmatched, unmatchedDetails, noTransactionRow, noTransactionRowDetails } = await matchAndApplyStripeFees(supabase, rows);
+        const rows = result.details.map(d => ({ id: d.paymentIntentId, directRef: d.invoiceId, fee: d.feeEur, amount: d.amountEur, emails: d.emails || [], refunded: !!d.refunded }));
+        // Un paiement remboursé, ou fait avec une adresse exclue de la comptabilité (tests du fondateur,
+        // compte d'audit), n'a volontairement pas de ligne : il n'est plus signalé comme un oubli. Sans
+        // adresse identifiable, il reste signalé par prudence.
+        const ignoreFn = (r) => r.refunded ? 'rembourse'
+          : (r.emails || []).some(e => ACCOUNTING_EXCLUDED_EMAILS.includes(e)) ? 'exclu' : null;
+        const { matched, updated, unmatched, unmatchedDetails, noTransactionRow, noTransactionRowDetails, ignored } = await matchAndApplyStripeFees(supabase, rows, ignoreFn);
 
         return res.status(200).json({
           success: true,
@@ -3637,7 +3649,8 @@ async function handleData(req, res) {
           matched,
           updated,
           unmatched, unmatchedDetails,
-          noTransactionRow, noTransactionRowDetails
+          noTransactionRow, noTransactionRowDetails,
+          ignored
         });
       }
 
