@@ -127,3 +127,14 @@ test('écart de tonalité et lecture qui arrange selon l\'espoir', () => {
   assert.deepEqual(s.ecartParEspoir.rassurant, { n: 2, plusLumineuse: 1, plusSombre: 1, proche: 0 });
   assert.equal(s.ecartParEspoir.aucun.proche, 1);
 });
+
+test('versions anglaises : titres « Tones » et « Other possible readings », lignes « Reading B : »', () => {
+  const t = '## Synthesis\nX\n\n## Other possible readings\nReading B : Perhaps the body speaks first.\nReading C : It might be that the other is waiting.\n\n## Observation Window\nSeven days.\n\n## Tones\ndoute, clarte, attente';
+  const r = extraireTonalites(t);
+  assert.deepEqual(r.tags, ['doute', 'clarte', 'attente']);
+  assert.ok(!/Tones/.test(r.texte));
+  const l = extraireLectures(r.texte);
+  assert.equal(l.length, 2);
+  assert.equal(l[0].cle, 'B');
+  assert.match(l[1].texte, /waiting\.$/);
+});

@@ -50,7 +50,7 @@
   // longs que le nettoyage final retire aussi.
   function renderStreamingPreview(text) {
     const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    return esc(text.replace(/\n*##\s*Tonalit[\s\S]*$/i, '').replace(/\s*\u2014\s*/g, ' ').replace(/\u2022/g, ''))
+    return esc(text.replace(/\n*##\s*(?:Tonalit|Tones)[\s\S]*$/i, '').replace(/\s*\u2014\s*/g, ' ').replace(/\u2022/g, ''))
       .split(/\n{2,}/)
       .map(p => p.replace(/^##\s+(.+)$/gm, '<strong style="display:block;color:#d4af37;margin-top:0.75rem;">$1</strong>').replace(/\n/g, '<br>'))
       .map(p => `<p style="margin:0 0 0.75rem;">${p}</p>`)
