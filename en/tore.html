@@ -6879,7 +6879,7 @@ function showArrowForStep(stepIndex, isMatch) {
   async function verifierIntentionIA(intention) {
     if (window.__oradiaIntentionOk === intention) return { ok: true };
     if (window.__oradiaIntentionRefusee === intention) {
-      window.oradiaTrackEvent?.('intention_ia_maintenue');
+      window.oradiaTrackEvent?.('intention_ia_maintenue_' + (window.__oradiaIntentionRefuseeVerdict || 'prediction'));
       return { ok: true };
     }
     const ctrl = new AbortController();
@@ -6889,13 +6889,13 @@ function showArrowForStep(stepIndex, isMatch) {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ intention, lang: 'en' }), signal: ctrl.signal
       });
-      if (!r.ok) return { ok: false, verdict: 'indisponible' };
+      if (!r.ok) return { ok: false, verdict: 'indisponible', injoignable: true };
       const d = await r.json();
       if (d && d.indisponible === true) return { ok: false, verdict: 'indisponible' };
       return d && d.ok === false ? d : { ok: true };
     } catch (e) {
       // Outage, network down or slowness (> 7 s): ask to try again instead of letting it through.
-      return { ok: false, verdict: 'indisponible' };
+      return { ok: false, verdict: 'indisponible', injoignable: true };
     } finally {
       clearTimeout(timer);
     }
@@ -6905,12 +6905,15 @@ function showArrowForStep(stepIndex, isMatch) {
     // Yes/no question: final refusal (the text is not remembered, so sending it again as is
     // re-runs the check). Other refusals can be kept by sending the same text again.
     if (d.verdict === 'indisponible') {
-      window.oradiaTrackEvent?.('intention_ia_indisponible');
+      // injoignable: the site function did not answer (the alert goes through another route of the site);
+      // indisponible: the function answered but the AI call failed (it reported itself).
+      window.oradiaTrackEvent?.(d.injoignable ? 'intention_ia_injoignable' : 'intention_ia_indisponible');
       showIntentionHint("We could not check your question just now. Please try again in a moment.");
       return;
     }
-    if (d.verdict !== 'fermee') window.__oradiaIntentionRefusee = intention;
-    window.oradiaTrackEvent?.('intention_ia_refusee');
+    if (d.verdict !== 'fermee') { window.__oradiaIntentionRefusee = intention; window.__oradiaIntentionRefuseeVerdict = d.verdict; }
+    // One event per refusal reason: the dashboard (Surveillance) measures the rate of upheld refusals.
+    window.oradiaTrackEvent?.('intention_ia_refusee_' + (['fermee', 'prediction', 'multiple', 'incomprehensible'].includes(d.verdict) ? d.verdict : 'fermee'));
     const messages = {
       fermee: 'This question can be answered with a "yes" or a "no". The Tore works better with an open question that explores a situation.',
       prediction: 'The Tore does not predict a precise fact (an amount, a date, a result). It sheds light on what you are living around that situation.',

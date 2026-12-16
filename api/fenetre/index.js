@@ -10,6 +10,7 @@ import { classerRetour } from '../../lib/retours-classification.js';
 import { normaliserTags, jaccard, ESPOIRS } from '../../lib/ressenti-stats.js';
 import { genererTemoin } from '../../lib/temoin.js';
 import { verifierIntention } from '../../lib/intention-check.js';
+import { signalerIncident } from '../../lib/intention-alert.js';
 import { getClientIP, hitRateLimit } from '../../lib/rate-limit.js';
 import { waitUntil } from '@vercel/functions';
 
@@ -322,11 +323,12 @@ async function handleIntentionCheck(req, res) {
   if (process.env.INTENTION_CHECK_ENABLED === '0') return res.status(200).json(passer);
 
   const parIp = await hitRateLimit(supabase, { bucket: 'intention-ip', key: getClientIP(req), windowSeconds: 86400, max: 15 });
-  if (!parIp.allowed) return res.status(200).json(passer);
+  if (!parIp.allowed) { waitUntil(signalerIncident({ supabase, type: 'plafond_ip', raison: 'Plafond de 15 contrôles par jour atteint pour une adresse' })); return res.status(200).json(passer); }
   const global = await hitRateLimit(supabase, { bucket: 'intention-global', key: 'all', windowSeconds: 86400, max: parseInt(process.env.INTENTION_CHECK_DAILY_CAP || '500', 10) });
-  if (!global.allowed) return res.status(200).json(passer);
+  if (!global.allowed) { waitUntil(signalerIncident({ supabase, type: 'plafond_global', raison: `Plafond global de ${process.env.INTENTION_CHECK_DAILY_CAP || '500'} contrôles par 24 h atteint` })); return res.status(200).json(passer); }
 
   const r = await verifierIntention({ intention, lang: body.lang === 'en' ? 'en' : 'fr' });
+  if (r.indisponible === true) waitUntil(signalerIncident({ supabase, type: 'panne', raison: r.raison }));
   // indisponible : l'appel IA a réellement échoué (panne, lenteur, réponse illisible). Le navigateur
   // demande alors de réessayer. Limites atteintes et interrupteur coupé passent sans cet indicateur.
   return res.status(200).json({ success: true, ok: r.ok, verdict: r.verdict, reformulation: r.reformulation, indisponible: r.indisponible === true });

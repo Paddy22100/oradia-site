@@ -1021,6 +1021,208 @@ function verifyAdminAuth(req) {
   return decoded;
 }
 
+// ── Logistique & import : valeurs par défaut et validation ──
+// Volontairement ICI (code d'une fonction serverless, jamais servi au public) et non dans lib/ ou
+// __tests__/, qui sont des fichiers statiques lisibles par tous : ces données sont confidentielles.
+// Le test __tests__/logistics-import.test.js charge ce bloc entre les marqueurs ci-dessous.
+// <logistics-import>
+const LOGI_KEY = 'logistics_import';
+
+const LOGI_STATUS_AMOUNT = ['confirme', 'estime'];
+const LOGI_STATUS_STEP = ['a_venir', 'en_cours', 'fait'];
+const LOGI_DATE_TYPES = ['prevue', 'reelle'];
+const LOGI_PRICE_MODES = ['a_confirmer', 'ht', 'ttc'];
+const LOGI_QTYS = ['1000', '2000', '3000', '5000'];
+
+function defaultLogistics() {
+  return {
+    rate: 0.8627,
+    rateNote: 'Taux USD → EUR du dashboard (fin août 2026) : à actualiser avant de se fier aux totaux en euros.',
+    fobUsd: { '1000': 8.65, '2000': 7.00, '3000': 6.44, '5000': 6.04 },
+    fobStatus: 'confirme',
+    fabricant: [
+      { k: 'Société', v: 'Jiaxing Whatz Games Co., Ltd' },
+      { k: 'Adresse', v: 'No 1010 Kanghe Road, Jiaxing City, Zhejiang Province, 314000, Chine' },
+      { k: 'Contact', v: 'Yolanda' },
+      { k: 'Devis', v: 'Du 30/11/2026, réf. « Oradia 11-30-26 DN 04 », valable 6 mois' },
+      { k: 'Incoterm', v: 'FOB Shanghai (prix par coffret dans la carte Coûts)' },
+      { k: 'Outillage du jeton', v: '150 USD, payé à 100 % avant le lancement' },
+      { k: 'Paiement production', v: '30 % d\'acompte à la commande, 70 % avant libération des documents (telex release)' },
+      { k: 'Délai de production', v: '45 à 55 jours après validation du BAT couleur physique et de l\'échantillon blanc' },
+      { k: 'Mention d\'âge', v: 'Le jeu doit porter la mention d\'âge adaptée (14+ en UE), sinon la douane peut demander un rapport de test en laboratoire (non inclus dans le devis)' }
+    ],
+    colisage: [
+      { k: 'Coffret', v: '223 × 161,5 × 61 mm (64 cartes 80 × 120 mm, livret A5 de 200 p., jeton zamak Ø 30 mm, cale EVA bleu + velours bleu foncé n°24, pochette coton)' },
+      { k: 'Conditionnement', v: '1 000 coffrets filmés, 6 par carton : 167 cartons (166 × 6 + 1 × 4)' },
+      { k: 'Carton', v: '38,4 × 24 × 19 cm, 6,09 kg brut' },
+      { k: 'Total en cartons', v: '1 015 kg brut, 960 kg net, 2,92 m³' },
+      { k: 'Palettisé', v: '2 palettes bois 120 × 100 cm' },
+      { k: 'Palette 1', v: '96 cartons, hauteur 167 cm, 605 kg' },
+      { k: 'Palette 2', v: '70 cartons (+ 1 carton de 4), hauteur 129 cm, environ 450 kg' },
+      { k: 'Total palettisé', v: '1 055 kg brut, 3,55 m³' },
+      { k: 'Pays d\'origine', v: 'Chine' },
+      { k: 'Référence', v: 'Packing list Whatz du 03/12/2026, facture W1-BP202600918' }
+    ],
+    transport: {
+      priceMode: 'ttc',
+      vatRate: 20,
+      kv: [
+        { k: 'Transitaire', v: 'Cargo Logistic (CLL), Dinan' },
+        { k: 'Devis reçu le', v: '14/12/2026 : groupage maritime (LCL) FOB Shanghai → Le Havre → livraison à Trévron (22100)' },
+        { k: 'Validité du devis', v: 'Jusqu\'au 31/12/2026, actualisé à l\'expédition (montants estimés). Réponse de Gaël du 16/12/2026.' },
+        { k: 'Livraison', v: 'Camion avec hayon, confirmé le 16/12/2026' },
+        { k: 'TVA du transitaire', v: '20 % en sus sur handling, dédouanement, taxe TID et livraison (126 €). Fret et frais au Havre : net/net, sans TVA.' },
+        { k: 'Avance des droits et TVA', v: 'CLL avancera les droits de douane et la TVA à l\'import, puis les refacturera (crédit d\'enlèvement : 20 €).' },
+        { k: 'Temps de transit', v: '34 à 35 jours. Départs indicatifs : 19/12/2026, 26/12/2026, 02/01/2027, 09/01/2027. Départ réel prévu au printemps 2027.' }
+      ],
+      lines: [
+        { id: 'fret', label: 'Fret maritime LCL Shanghai → Le Havre (net/net)', amount: 378, status: 'estime', customsValue: true, vat: false },
+        { id: 'handling', label: 'Handling', amount: 90, status: 'estime', customsValue: false, vat: true },
+        { id: 'arrivee', label: 'Frais à l\'arrivée au Havre (THC, ISPS, documentation, handling) (net/net)', amount: 221, status: 'estime', customsValue: false, vat: false },
+        { id: 'dedouanement', label: 'Dédouanement import au Havre', amount: 150, status: 'estime', customsValue: false, vat: true },
+        { id: 'tid', label: 'Taxe TID', amount: 25, status: 'estime', customsValue: false, vat: true },
+        { id: 'livraison', label: 'Livraison Le Havre → Trévron (22100), camion avec hayon', amount: 365, status: 'estime', customsValue: false, vat: true },
+        { id: 'credit', label: 'Crédit d\'enlèvement (avance des droits et taxes par CLL)', amount: 20, status: 'estime', customsValue: false, vat: false }
+      ]
+    },
+    douane: {
+      dutyRate: null,
+      nomenclature: '',
+      vatRate: 20,
+      eori: '',
+      note: 'Taux et code de nomenclature en attente : courriel envoyé à Infos Douane Service le 16/12/2026. TVA à l\'import non récupérable (franchise de TVA).',
+      eoriNote: 'À demander (tâche prévue le 15/01/2027) : douane.gouv.fr > SOPRANO > Import & Export > EORI SIREN.'
+    },
+    timeline: [
+      { id: 'echantillon', label: 'Échantillon', date: '', dateType: 'prevue', status: 'a_venir', note: '' },
+      { id: 'production', label: 'Production', date: '', dateType: 'prevue', status: 'a_venir', note: '45 à 55 jours après validation du BAT couleur physique et de l\'échantillon blanc' },
+      { id: 'depart', label: 'Départ Shanghai', date: '', dateType: 'prevue', status: 'a_venir', note: 'Départ réel prévu au printemps 2027' },
+      { id: 'arrivee', label: 'Arrivée Le Havre', date: '', dateType: 'prevue', status: 'a_venir', note: 'Transit de 34 à 35 jours' },
+      { id: 'douane', label: 'Dédouanement', date: '', dateType: 'prevue', status: 'a_venir', note: '' },
+      { id: 'livraison', label: 'Livraison Trévron', date: '', dateType: 'prevue', status: 'a_venir', note: 'Décharger 2 palettes (605 kg et environ 450 kg)' }
+    ],
+    contacts: [
+      { id: 'whatz', name: 'Yolanda', org: 'Jiaxing Whatz Games Co., Ltd', role: 'Fabricant', email: '', tel: '', url: '', note: 'No 1010 Kanghe Road, Jiaxing City, Zhejiang, 314000, Chine' },
+      { id: 'cll', name: 'Gaël Devin', org: 'Cargo Logistic (CLL), Dinan', role: 'Inside & Outside Sales, Pricing, Agent Network Coordinator', email: 'gdevin@cll.fr', tel: '07 64 88 51 77', url: 'https://www.cargologistic.fr/', note: '' },
+      { id: 'douane', name: 'Infos Douane Service', org: 'Douane', role: 'Code de nomenclature, droits, TVA', email: 'ids@douane.finances.gouv.fr', tel: '0 800 94 40 40', url: '', note: '' }
+    ],
+    actions: [
+      { id: 'a-gael', label: 'Réponse de Gaël (Cargo Logistic)', note: 'Questions du 16/12/2026 résolues le même jour : hayon confirmé, devis valable jusqu\'au 31/12/2026 puis actualisé à l\'expédition, TVA 20 % en sus sur handling, dédouanement, TID et livraison, fret et frais au Havre net/net.', due: '', done: true },
+      { id: 'a-gael-tva', label: 'TVA sur le crédit d\'enlèvement (20 €) : question à Gaël', note: 'Pas encore tranché : compté sans TVA pour l\'instant (total transport 1 375 € TTC).', due: '', done: false },
+      { id: 'a-douane', label: 'Réponse d\'Infos Douane Service', note: 'Envoyé le 16/12/2026 : code de nomenclature, taux de droits, base de la TVA, normes éventuelles.', due: '', done: false },
+      { id: 'a-whatz', label: 'Confirmation finale du colisage et des dimensions du coffret par Whatz (Yolanda)', note: '', due: '', done: false },
+      { id: 'a-age', label: 'Vérifier la mention d\'âge (14+ en UE) sur le jeu', note: 'Sinon la douane peut demander un rapport de test en laboratoire.', due: '', done: false },
+      { id: 'a-eori', label: 'Demander le numéro EORI', note: 'douane.gouv.fr > SOPRANO > Import & Export > EORI SIREN', due: '2027-01-15', done: false },
+      { id: 'a-decharge', label: 'Prévoir le déchargement de 2 palettes à Trévron', note: '605 kg et environ 450 kg : transpalette ou déchargement à la main.', due: '', done: false }
+    ]
+  };
+}
+
+const logiStr = (v, max = 500) => String(v == null ? '' : v).slice(0, max);
+
+function logiNum(v, fallback = null) {
+  if (v === '' || v == null) return fallback;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+const logiOneOf = (v, list, fallback) => (list.includes(v) ? v : fallback);
+const logiYmd = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '');
+
+function logiCleanId(v, i, prefix) {
+  const s = String(v || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40);
+  return s || `${prefix}${Date.now().toString(36)}${i}`;
+}
+
+function logiCleanKv(arr, fallback) {
+  if (!Array.isArray(arr)) return fallback;
+  return arr.slice(0, 40).map(r => ({ k: logiStr(r && r.k, 120), v: logiStr(r && r.v, 800) }));
+}
+
+// Valide et normalise un document reçu du dashboard : chaque champ est borné et typé,
+// tout ce qui manque reprend la valeur par défaut. Jamais de contenu arbitraire stocké.
+function sanitizeLogistics(input) {
+  const d = defaultLogistics();
+  const x = input && typeof input === 'object' ? input : {};
+
+  const fobIn = x.fobUsd && typeof x.fobUsd === 'object' ? x.fobUsd : {};
+  const fobUsd = {};
+  for (const q of LOGI_QTYS) {
+    const n = logiNum(fobIn[q], d.fobUsd[q]);
+    fobUsd[q] = Math.min(Math.max(n, 0), 1000);
+  }
+
+  const t = x.transport && typeof x.transport === 'object' ? x.transport : {};
+  const lines = Array.isArray(t.lines)
+    ? t.lines.slice(0, 30).map((l, i) => ({
+        id: logiCleanId(l && l.id, i, 'l'),
+        label: logiStr(l && l.label, 200),
+        amount: Math.min(Math.max(logiNum(l && l.amount, 0), 0), 1000000),
+        status: logiOneOf(l && l.status, LOGI_STATUS_AMOUNT, 'estime'),
+        customsValue: !!(l && l.customsValue),
+        vat: !!(l && l.vat)
+      }))
+    : d.transport.lines;
+
+  const dg = x.douane && typeof x.douane === 'object' ? x.douane : {};
+  const dutyRaw = logiNum(dg.dutyRate, null);
+
+  return {
+    rate: Math.min(Math.max(logiNum(x.rate, d.rate), 0), 10),
+    rateNote: x.rateNote === undefined ? d.rateNote : logiStr(x.rateNote, 300),
+    fobUsd,
+    fobStatus: logiOneOf(x.fobStatus, LOGI_STATUS_AMOUNT, d.fobStatus),
+    fabricant: logiCleanKv(x.fabricant, d.fabricant),
+    colisage: logiCleanKv(x.colisage, d.colisage),
+    transport: {
+      priceMode: logiOneOf(t.priceMode, LOGI_PRICE_MODES, d.transport.priceMode),
+      vatRate: Math.min(Math.max(logiNum(t.vatRate, d.transport.vatRate), 0), 100),
+      kv: logiCleanKv(t.kv, d.transport.kv),
+      lines
+    },
+    douane: {
+      dutyRate: dutyRaw === null ? null : Math.min(Math.max(dutyRaw, 0), 100),
+      nomenclature: logiStr(dg.nomenclature, 60),
+      vatRate: Math.min(Math.max(logiNum(dg.vatRate, d.douane.vatRate), 0), 100),
+      eori: logiStr(dg.eori, 40),
+      note: dg.note === undefined ? d.douane.note : logiStr(dg.note, 600),
+      eoriNote: dg.eoriNote === undefined ? d.douane.eoriNote : logiStr(dg.eoriNote, 600)
+    },
+    timeline: Array.isArray(x.timeline)
+      ? x.timeline.slice(0, 20).map((s, i) => ({
+          id: logiCleanId(s && s.id, i, 's'),
+          label: logiStr(s && s.label, 120),
+          date: logiYmd(s && s.date),
+          dateType: logiOneOf(s && s.dateType, LOGI_DATE_TYPES, 'prevue'),
+          status: logiOneOf(s && s.status, LOGI_STATUS_STEP, 'a_venir'),
+          note: logiStr(s && s.note, 300)
+        }))
+      : d.timeline,
+    contacts: Array.isArray(x.contacts)
+      ? x.contacts.slice(0, 30).map((c, i) => ({
+          id: logiCleanId(c && c.id, i, 'c'),
+          name: logiStr(c && c.name, 120),
+          org: logiStr(c && c.org, 160),
+          role: logiStr(c && c.role, 200),
+          email: logiStr(c && c.email, 160),
+          tel: logiStr(c && c.tel, 60),
+          url: logiStr(c && c.url, 300),
+          note: logiStr(c && c.note, 300)
+        }))
+      : d.contacts,
+    actions: Array.isArray(x.actions)
+      ? x.actions.slice(0, 60).map((a, i) => ({
+          id: logiCleanId(a && a.id, i, 'a'),
+          label: logiStr(a && a.label, 250),
+          note: logiStr(a && a.note, 600),
+          due: logiYmd(a && a.due),
+          done: !!(a && a.done)
+        }))
+      : d.actions
+  };
+}
+// </logistics-import>
+
 // ============ HANDLERS ============
 
 // ── PROTECTION ANTI-BRUTE-FORCE (login admin) ───────────────────────────
@@ -2400,6 +2602,21 @@ async function handleData(req, res) {
         const { error } = await supabase.from('retail_partners').delete().eq('id', id);
         if (error) throw error;
         return res.status(200).json({ success: true });
+      }
+
+      // ── Logistique & import (onglet du même nom), app_settings clé logistics_import ──
+      // Session admin exigée explicitement : jamais accessible via le chemin « cron ».
+      if (action === 'save-logistics-import') {
+        verifyAdminAuth(req);
+        const raw = body.data;
+        if (!raw || typeof raw !== 'object' || JSON.stringify(raw).length > 120000) {
+          return res.status(400).json({ error: 'Données invalides ou trop volumineuses' });
+        }
+        const value = sanitizeLogistics(raw);
+        const { error } = await supabase.from('app_settings')
+          .upsert({ key: LOGI_KEY, value, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+        if (error) throw error;
+        return res.status(200).json({ success: true, data: value });
       }
 
       // ── Informations entreprise + RIB (Paramètres > Entreprise), app_settings clé company_info ──
@@ -4167,6 +4384,14 @@ async function handleData(req, res) {
       return res.status(200).json({ success: true, data: data || [] });
     }
 
+    // ── Section logistics-import : transport, coûts d'import et suivi (app_settings clé logistics_import) ──
+    if (section === 'logistics-import') {
+      verifyAdminAuth(req);
+      const { data, error } = await supabase.from('app_settings').select('value').eq('key', LOGI_KEY).maybeSingle();
+      if (error) throw error;
+      return res.status(200).json({ success: true, data: sanitizeLogistics(data?.value || {}), saved: !!data });
+    }
+
     // ── Section company-info : infos entreprise + RIB (app_settings clé company_info) ──
     // Même source que l'émetteur des factures (lib/facture-email.js, getEmetteur) : ce
     // sous-onglet EST l'endroit où éditer ces informations, plutôt qu'un fichier de code.
@@ -4438,6 +4663,39 @@ async function handleData(req, res) {
           recent: rows.slice(0, 20)
         }
       });
+    }
+
+    // ── Section contrôle d'intention : refus par motif et refus maintenus (30 derniers jours) ──
+    // Les événements viennent de tore.html / en/tore.html (POST /track → funnel_events). « Maintenu » =
+    // la personne a renvoyé le même texte refusé et est passée quand même.
+    if (section === 'intention-stats') {
+      const since = new Date(Date.now() - 30 * 86400000).toISOString();
+      const count = async (name) => {
+        const { count: n, error } = await supabase.from('funnel_events').select('*', { count: 'exact', head: true })
+          .eq('event_name', name).gte('created_at', since);
+        if (error) throw error;
+        return n || 0;
+      };
+      try {
+        const motifs = ['prediction', 'multiple', 'incomprehensible', 'fermee'];
+        const par_motif = {};
+        for (const m of motifs) {
+          par_motif[m] = {
+            refusees: await count('intention_ia_refusee_' + m),
+            maintenues: m === 'fermee' ? 0 : await count('intention_ia_maintenue_' + m)
+          };
+        }
+        return res.status(200).json({ success: true, data: {
+          migrationOk: true,
+          par_motif,
+          indisponibles: await count('intention_ia_indisponible'),
+          injoignables: await count('intention_ia_injoignable'),
+          // Événements du tout premier format (sans motif), conservés pour ne rien perdre.
+          anciens: { refusees: await count('intention_ia_refusee'), maintenues: await count('intention_ia_maintenue') }
+        } });
+      } catch (e) {
+        return res.status(200).json({ success: true, data: { migrationOk: false, error: e.message } });
+      }
     }
 
     // ── Section synchronicité — stats d'étude (#31) ──
@@ -9920,7 +10178,13 @@ Réponds en français, sans tiret long, format markdown compact.`
         const utmSource = String(body.utm_source || '').slice(0, 100) || null;
         // Étape nommée du funnel de conversion (facultatif) — voir funnel_events.
         const FUNNEL_EVENTS = ['intention_commencee', 'intention_bloquee', 'intention_saisie','tirage_lance', 'analyse_affichee', 'email_laisse', 'precommande_offre_ajoutee', 'precommande_checkout_lance', 'parrainage_lien_utilise',
-          'guidance_cta_clic', 'guidance_formule_clic', 'guidance_consentement', 'guidance_calendrier_affiche', 'guidance_calendrier_erreur', 'guidance_reservation'];
+          'guidance_cta_clic', 'guidance_formule_clic', 'guidance_consentement', 'guidance_calendrier_affiche', 'guidance_calendrier_erreur', 'guidance_reservation',
+          // Contrôle d'intention avant le tirage (lib/intention-check.js) : refus, refus maintenu, panne vue par le
+          // serveur, fonction injoignable vue par le navigateur (déclenche l'alerte, voir plus bas).
+          'intention_ia_refusee', 'intention_ia_maintenue', 'intention_ia_indisponible', 'intention_ia_injoignable',
+          // Même chose avec le motif du refus (lu par la carte « Contrôle de l'intention » de Surveillance).
+          'intention_ia_refusee_fermee', 'intention_ia_refusee_prediction', 'intention_ia_refusee_multiple', 'intention_ia_refusee_incomprehensible',
+          'intention_ia_maintenue_prediction', 'intention_ia_maintenue_multiple', 'intention_ia_maintenue_incomprehensible'];
         const event = FUNNEL_EVENTS.includes(String(body.event || '')) ? body.event : null;
         if (!sessionId || (!pagePath && !event)) return res.status(204).end();
         // Rejette les requêtes qui ne proviennent pas réellement d'une page oradia.fr. Cet
@@ -9958,6 +10222,11 @@ Réponds en français, sans tiret long, format markdown compact.`
           || clientError === '[promise] No response';
         const sb = createClient(process.env.SUPABASE_URL || 'https://nxzetkdozynyutlbhxdx.supabase.co', process.env.SUPABASE_SERVICE_ROLE_KEY);
         if (clientError && isKnownClientNoise) return res.status(204).end();
+        // La fonction du contrôle d'intention (api/fenetre) est injoignable : elle ne peut pas se signaler
+        // elle-même, c'est donc le navigateur du visiteur qui prévient cette autre fonction.
+        if (event === 'intention_ia_injoignable') {
+          await require('../../lib/intention-alert.js').signalerIncident({ supabase: sb, type: 'injoignable', raison: `Signalé par le navigateur d'un visiteur (page ${pagePath || 'inconnue'})` });
+        }
         if (clientError) {
           await logSystemEvent(sb, {
             level: 'error',

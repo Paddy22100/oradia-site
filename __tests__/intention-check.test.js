@@ -68,6 +68,7 @@ test('verifierIntention : panne, erreur HTTP ou réponse illisible => indisponib
       assert.strictEqual(r.ok, true);
       assert.strictEqual(r.degraded, true);
       assert.strictEqual(r.indisponible, true); // le navigateur demandera de réessayer
+      assert.ok(r.raison && r.raison.length > 5, 'la raison de la panne est fournie pour le log et le mail');
     } finally { off(); }
   }
 });
