@@ -1038,7 +1038,7 @@ function defaultLogistics() {
   return {
     rate: 0.8627,
     rateNote: 'Taux USD → EUR du dashboard (fin août 2026) : à actualiser avant de se fier aux totaux en euros.',
-    fobUsd: { '1000': 8.57, '2000': 6.95, '3000': 6.40, '5000': 6.00 },
+    fobUsd: { '1000': 8.65, '2000': 7.00, '3000': 6.44, '5000': 6.04 },
     fobStatus: 'confirme',
     fabricant: [
       { k: 'Société', v: 'Jiaxing Whatz Games Co., Ltd' },
@@ -1052,7 +1052,7 @@ function defaultLogistics() {
       { k: 'Mention d\'âge', v: 'Le jeu doit porter la mention d\'âge adaptée (14+ en UE), sinon la douane peut demander un rapport de test en laboratoire (non inclus dans le devis)' }
     ],
     colisage: [
-      { k: 'Coffret', v: '223 × 161,5 × 61 mm (64 cartes 80 × 120 mm, livret A5 de 200 p., jeton zamak Ø 30 mm, cale EVA, pochette coton)' },
+      { k: 'Coffret', v: '223 × 161,5 × 61 mm (64 cartes 80 × 120 mm, livret A5 de 200 p., jeton zamak Ø 30 mm, cale EVA bleu + velours bleu foncé n°24, pochette coton)' },
       { k: 'Conditionnement', v: '1 000 coffrets filmés, 6 par carton : 167 cartons (166 × 6 + 1 × 4)' },
       { k: 'Carton', v: '38,4 × 24 × 19 cm, 6,09 kg brut' },
       { k: 'Total en cartons', v: '1 015 kg brut, 960 kg net, 2,92 m³' },

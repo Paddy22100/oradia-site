@@ -1995,7 +1995,7 @@
                         <div class="w-10 h-10 rounded-lg bg-gold/10 flex items-center justify-center shrink-0"><i class="fas fa-box-open text-gold"></i></div>
                         <h4 class="cormorant text-lg font-bold text-gold">Whatz Games <span class="text-green-400/80 text-xs font-normal">(retenu)</span></h4>
                     </div>
-                    <p class="text-light-gold/50 text-xs">FOB Shanghai, fret + douane/TVA à ajouter. Devis du 30/11, noir EVA + velours (détail dans "Devis &amp; comparateur").</p>
+                    <p class="text-light-gold/50 text-xs">FOB Shanghai, fret + douane/TVA à ajouter. Devis du 30/11, EVA bleu + velours bleu foncé n°24 (détail dans "Devis &amp; comparateur").</p>
                 </div>
                 <div onclick="setPlanScenario('manual')" data-scenario="manual" class="plan-scenario-card cursor-pointer rounded-2xl border border-gold/15 p-5 transition hover:border-gold/30">
                     <div class="flex items-center gap-3 mb-2">
@@ -2064,7 +2064,7 @@
                 <div class="flex items-center justify-between mb-2 flex-wrap gap-3">
                     <h4 class="cormorant text-lg font-bold text-gold">Whatz Games — FOB Shanghai + fret + douane/TVA <span class="text-green-400/80 text-xs font-normal">(fournisseur retenu)</span></h4>
                     <select id="calcWhatzConfig" onchange="onCalcConfigChange()" class="bg-[rgba(5,20,40,0.8)] border border-gold/30 rounded-lg px-3 py-1.5 text-sm text-light-gold outline-none focus:border-gold/50">
-                        <option value="dec30">Devis 30/11/2026 — noir EVA + velours (retenu)</option>
+                        <option value="dec30">Devis 30/11/2026 — EVA bleu + velours bleu foncé n°24 (retenu)</option>
                         <option value="nov">Ancien devis 06/11/2026 — options retenues (tranche or, dorure boîte)</option>
                         <option value="option1">Ancien devis 06/08 — Option 1 (boîte télescopique)</option>
                         <option value="standard">Ancien devis 06/08 — Option 3 (standard)</option>
@@ -2132,7 +2132,7 @@
                     </div>
                     <p class="text-light-gold/30 text-xs mt-2">Conditions du devis du 30/11 : outillage jeton payé à 100 % d'avance, 30 % à la commande, 70 % avant libération du connaissement (telex release) ; 10 à 30 jeux de composants de remplacement offerts ; test labo non inclus ; marquages (code-barres/ISBN) à la charge du client ; devis valable 6 mois ; palette +50 $ / palette, envoi fractionné +150 $.</p>
                 </div>
-                <p class="text-light-gold/30 text-xs mt-3">⚠️ À vérifier avant de signer : (1) jeton — version retenue le 14/12 : pièce unique Ø30×3 mm, fond or antique sur les deux faces, disque argent poli en face B, 0,60/0,58/0,57/0,56 $ (devis écrit du 30/11) ; calage retenu : EVA noir + velours noir, qui ne figure qu'en option au devis (la ligne principale est l'EVA bleu sans velours) : à faire passer en ligne principale avant de signer ; (2) dorure, embossage et vernis sélectif sont compris dans la ligne boîte du devis : à contrôler sur l'e-proof ; (3) le fret de 1 000 exemplaires vient du devis du transitaire (onglet Logistique &amp; import) ; pour 2 000 exemplaires et plus c'est une estimation (voir Colisage &amp; logistique ci-dessous pour les chiffres à transmettre à un transitaire).</p>
+                <p class="text-light-gold/30 text-xs mt-3">⚠️ À vérifier avant de signer : (1) jeton — version retenue le 14/12 : pièce unique Ø30×3 mm, fond or antique sur les deux faces, disque argent poli en face B, 0,60/0,58/0,57/0,56 $ (devis écrit du 30/11) ; calage retenu : EVA bleu + velours bleu foncé n°24 (cerclé sur le devis annoté, 0,63 $ au lieu de 0,55 $ pour 1 000), qui ne figure qu'en option au devis (la ligne principale est l'EVA bleu sans velours, rayée sur votre exemplaire) : à faire passer en ligne principale avant de signer ; (2) dorure, embossage et vernis sélectif sont compris dans la ligne boîte du devis : à contrôler sur l'e-proof ; (3) le fret de 1 000 exemplaires vient du devis du transitaire (onglet Logistique &amp; import) ; pour 2 000 exemplaires et plus c'est une estimation (voir Colisage &amp; logistique ci-dessous pour les chiffres à transmettre à un transitaire).</p>
             </div>
 
             <!-- ── Colisage & logistique (devis du 30/11) ── -->
@@ -6996,7 +6996,7 @@
         // devis (pas de détail fabrication/extra FOB en USD séparé comme pour l'Option 3) —
         // valeur fixe, non recalculée par le taux de change.
         const WHATZ_OPTION1_FOB_EUR_FIXED = { 1000: 5.44, 2000: 4.06, 3000: 3.58, 5000: 3.28 };
-        const WHATZ_CONFIG_LABELS = { dec30: 'Devis 30/11/2026 — noir EVA + velours (retenu)', nov: 'Ancien devis 06/11/2026 — options retenues (tranche or, dorure boîte)', option1: 'Ancien devis 06/08 — Option 1 (boîte télescopique)', standard: 'Ancien devis 06/08 — Option 3 (standard)', blackedge: 'Ancien devis 06/08 — Option 3 (black edge)' };
+        const WHATZ_CONFIG_LABELS = { dec30: 'Devis 30/11/2026 — EVA bleu + velours bleu foncé n°24 (retenu)', nov: 'Ancien devis 06/11/2026 — options retenues (tranche or, dorure boîte)', option1: 'Ancien devis 06/08 — Option 1 (boîte télescopique)', standard: 'Ancien devis 06/08 — Option 3 (standard)', blackedge: 'Ancien devis 06/08 — Option 3 (black edge)' };
         // ── Devis Whatz du 06/11/2026 (« Oradia - Oradia 11-6-26 DN 04.pdf ») — ligne par ligne, prix/set en USD FOB Shanghai.
         // `usd` = ligne retenue (avec l'option choisie quand il y en a une) ; `base` = prix du devis de base sans l'option.
         // Le total de chaque quantité est recalculé (jamais recopié) et doit retrouver 8,31 / 6,71 / 6,16 / 5,78 $.
@@ -7014,7 +7014,7 @@
         const WHATZ_NOV_BASE_TOTAL_USD = { 1000: 7.33, 2000: 5.72, 3000: 5.18, 5000: 4.82 }; // total FOB imprimé sur le devis de base (contrôle)
         function whatzNovFabUsd(qty) { return round2(WHATZ_NOV_LINES.reduce((s, l) => s + l.usd[qty], 0)); }
 
-        // ── Devis Whatz du 30/11/2026 — option retenue : boîte noir EVA + velours. Contrairement
+        // ── Devis Whatz du 30/11/2026 — option retenue : cale EVA bleu + velours bleu foncé n°24. Contrairement
         // au devis du 06/11, le détail ligne par ligne (boîte/cartes/livret/EVA…) n'a pas été
         // fourni séparément : seul le total FOB par set est connu, le jeton restant la seule
         // ligne chiffrée à part (même prix que le 06/11, voir WHATZ_TOKEN_UNIT_USD ci-dessous).
@@ -7167,7 +7167,7 @@
             return { exwEur, shipEur, taxEur, total, unitCost: round2(total / qty) };
         }
 
-        const CALC_CONFIG_KEY = 'oradia_admin_cost_calc_v3'; // v3 : devis Whatz du 30/11 (noir EVA + velours, retenu par défaut), décision sur le surplus de production +1 % ; WJPC archivé (hors calculs actifs mais conservé, voir devisWjpcArchive) ; anciens réglages (v2) ignorés
+        const CALC_CONFIG_KEY = 'oradia_admin_cost_calc_v3'; // v3 : devis Whatz du 30/11 (EVA bleu + velours bleu foncé n°24, retenu par défaut), décision sur le surplus de production +1 % ; WJPC archivé (hors calculs actifs mais conservé, voir devisWjpcArchive) ; anciens réglages (v2) ignorés
         function saveCalcConfig() {
             try {
                 localStorage.setItem(CALC_CONFIG_KEY, JSON.stringify({
