@@ -6920,6 +6920,9 @@ function showArrowForStep(stepIndex, isMatch) {
   function isClosedQuestionStart(lower) {
     if (OPEN_STARTERS.some(p => lower.startsWith(p))) return false;
     if (lower.startsWith('est-ce que') || lower.startsWith('est ce que')) return true;
+    // Variantes mal orthographiées de « est-ce que / est-ce qu'… » (« est se que », « esce que »,
+    // « es ce que », « est ça que ») : sans ce filet elles tombaient dans le repli « 3 mots ».
+    if (/^(est|es)[\s-]*(ce|se|ca|ça)[\s-]*(que\b|qu['’])/.test(lower) || /^esce[\s-]*(que\b|qu['’])/.test(lower)) return true;
     return /^\S+[\s-](t[\s-])?(je|tu|il|elle|on|nous|vous|ils|elles)\b/i.test(lower);
   }
 
@@ -6990,6 +6993,63 @@ function showArrowForStep(stepIndex, isMatch) {
       input.insertAdjacentElement('afterend', hint);
     }
     hint.textContent = msg;
+  }
+
+  // Contrôle IA de l'intention avant le tirage (voir lib/intention-check.js). Fail-open : toute
+  // erreur, lenteur (> 7 s) ou réponse inattendue laisse passer. Une intention refusée puis
+  // renvoyée À L'IDENTIQUE passe : un faux positif ne doit jamais enfermer quelqu'un.
+  async function verifierIntentionIA(intention) {
+    if (window.__oradiaIntentionOk === intention) return { ok: true };
+    if (window.__oradiaIntentionRefusee === intention) {
+      window.oradiaTrackEvent?.('intention_ia_maintenue');
+      return { ok: true };
+    }
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 7000);
+    try {
+      const r = await fetch('/api/fenetre/intention-check', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ intention, lang: 'fr' }), signal: ctrl.signal
+      });
+      if (!r.ok) return { ok: true };
+      const d = await r.json();
+      return d && d.ok === false ? d : { ok: true };
+    } catch (e) {
+      return { ok: true };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function afficherRefusIntention(d, intention) {
+    window.__oradiaIntentionRefusee = intention;
+    window.oradiaTrackEvent?.('intention_ia_refusee');
+    const messages = {
+      fermee: 'Cette question appelle un « oui » ou un « non ». Le Tore répond mieux à une question ouverte, qui explore une situation.',
+      prediction: 'Le Tore ne prédit pas un fait précis (montant, date, résultat). Il éclaire ce que vous vivez autour de cette situation.',
+      multiple: 'Votre intention contient plusieurs questions. Le Tore répond à UNE question à la fois : gardez celle qui compte le plus.',
+      incomprehensible: "Cette intention ne ressemble pas à une question. Écrivez ce que vous voulez comprendre, avec vos mots."
+    };
+    showIntentionHint(messages[d.verdict] || messages.fermee);
+    const hint = document.getElementById('tore-intention-hint');
+    if (hint && d.reformulation) {
+      hint.appendChild(document.createElement('br'));
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = 'Essayer : « ' + d.reformulation + ' »';
+      btn.style.cssText = 'margin-top:6px;background:rgba(212,175,55,0.12);border:1px solid rgba(212,175,55,0.5);color:#d4af37;border-radius:8px;padding:6px 10px;font-size:0.8rem;cursor:pointer;text-align:left;';
+      btn.addEventListener('click', () => {
+        const input = el('tore-intention-input');
+        if (!input) return;
+        input.value = d.reformulation;
+        window.__oradiaIntentionOk = d.reformulation;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        showIntentionHint('');
+        input.focus();
+      });
+      hint.appendChild(btn);
+    }
+    el('tore-intention-input')?.focus();
   }
 
   function isGenderSelected() {
@@ -7382,6 +7442,17 @@ function maybePromptToreReconnect() {
       if (_s) _s.textContent = 'Commencer le Tirage';
     }
   };
+  // Contrôle du sens de l'intention (IA), avant de consommer un tirage.
+  {
+    const btnSpan = submitBtn?.querySelector('.font-cinzel');
+    if (btnSpan) btnSpan.textContent = 'Un instant…';
+    const verdict = await verifierIntentionIA(intentionValue);
+    if (verdict.ok === false) {
+      resetSubmitBtn();
+      afficherRefusIntention(verdict, intentionValue);
+      return;
+    }
+  }
   if (!(await checkToreAccess(resetSubmitBtn))) return;
 
   const selectedGenderBtn = document.querySelector('.tore-gender-btn.selected');

@@ -9,6 +9,7 @@ import jwt from 'jsonwebtoken';
 import { classerRetour } from '../../lib/retours-classification.js';
 import { normaliserTags, jaccard, ESPOIRS } from '../../lib/ressenti-stats.js';
 import { genererTemoin } from '../../lib/temoin.js';
+import { verifierIntention } from '../../lib/intention-check.js';
 import { getClientIP, hitRateLimit } from '../../lib/rate-limit.js';
 import { waitUntil } from '@vercel/functions';
 
@@ -298,6 +299,35 @@ async function handleResonance(req, res) {
   }
 
   return res.status(200).json({ success: true });
+}
+
+// ============ CONTRÔLE D'INTENTION (avant le tirage) ============
+// POST /api/fenetre/intention-check { intention, lang } -> { success, ok, verdict, reformulation }
+// Un petit appel IA juge si l'intention est une vraie question ouverte (voir lib/intention-check.js).
+// Fail-open partout : limite atteinte, interrupteur coupé ou panne => ok:true, jamais de blocage.
+// Interrupteur : INTENTION_CHECK_ENABLED=0. Plafond global : INTENTION_CHECK_DAILY_CAP (défaut 3000).
+async function handleIntentionCheck(req, res) {
+  const passer = { success: true, ok: true, verdict: 'ok', reformulation: null };
+  let body;
+  try {
+    if (req.body && typeof req.body === 'object') body = req.body;
+    else if (req.body && typeof req.body === 'string') body = JSON.parse(req.body);
+    else if (typeof req.json === 'function') body = await req.json();
+    else body = JSON.parse(await streamToString(req));
+  } catch {
+    return res.status(400).json({ success: false, message: 'Invalid JSON' });
+  }
+  const intention = String(body.intention || '').trim().slice(0, 500);
+  if (intention.length < 3) return res.status(200).json(passer);
+  if (process.env.INTENTION_CHECK_ENABLED === '0') return res.status(200).json(passer);
+
+  const parIp = await hitRateLimit(supabase, { bucket: 'intention-ip', key: getClientIP(req), windowSeconds: 86400, max: 60 });
+  if (!parIp.allowed) return res.status(200).json(passer);
+  const global = await hitRateLimit(supabase, { bucket: 'intention-global', key: 'all', windowSeconds: 86400, max: parseInt(process.env.INTENTION_CHECK_DAILY_CAP || '3000', 10) });
+  if (!global.allowed) return res.status(200).json(passer);
+
+  const r = await verifierIntention({ intention, lang: body.lang === 'en' ? 'en' : 'fr' });
+  return res.status(200).json({ success: true, ok: r.ok, verdict: r.verdict, reformulation: r.reformulation });
 }
 
 // ============ RESSENTI / ALIGNEMENT ============
@@ -684,6 +714,11 @@ export default async function handler(req, res) {
   const path = req.url?.split('?')[0] || '';
 
   try {
+    if (path.includes('intention-check')) {
+      if (req.method !== 'POST') return res.status(405).json({ success: false });
+      return await handleIntentionCheck(req, res);
+    }
+
     if (path.includes('activation')) {
       if (req.method !== 'POST') return res.status(405).json({ success: false });
       return await handleActivation(req, res);
