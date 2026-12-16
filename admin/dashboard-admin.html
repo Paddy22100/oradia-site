@@ -4483,6 +4483,30 @@
                 </div>
             </div>
 
+            <!-- Solde bancaire : saisi à la main depuis le relevé en ligne (pas de connexion à la banque). -->
+            <div class="bg-white/3 border border-gold/10 rounded-xl p-4 mb-6">
+                <div class="flex items-start justify-between flex-wrap gap-4">
+                    <div>
+                        <p class="text-gold/60 text-xs uppercase tracking-widest mb-1"><i class="fas fa-landmark mr-1"></i>Solde bancaire</p>
+                        <p class="text-3xl font-bold text-green-400" id="bank-balance-amount">—</p>
+                        <p class="text-xs text-gold/40 mt-1" id="bank-balance-meta">Aucun solde enregistré.</p>
+                    </div>
+                    <div class="flex items-end gap-2 flex-wrap">
+                        <label class="text-xs text-gold/50">Montant (€)
+                            <input id="bank-balance-input" type="text" inputmode="decimal" placeholder="14222,87" class="block mt-1 w-32 bg-white/5 border border-gold/20 text-gold/90 rounded-lg px-3 py-2 text-sm">
+                        </label>
+                        <label class="text-xs text-gold/50">Au
+                            <input id="bank-balance-date" type="date" class="block mt-1 bg-white/5 border border-gold/20 text-gold/90 rounded-lg px-3 py-2 text-sm">
+                        </label>
+                        <label class="text-xs text-gold/50">Note (facultatif)
+                            <input id="bank-balance-note" type="text" maxlength="200" placeholder="BoursoBank" class="block mt-1 w-40 bg-white/5 border border-gold/20 text-gold/90 rounded-lg px-3 py-2 text-sm">
+                        </label>
+                        <button onclick="saveBankBalance(this)" class="bg-gold/10 hover:bg-gold/20 border border-gold/30 text-gold rounded-lg px-4 py-2 text-sm transition">Enregistrer</button>
+                    </div>
+                </div>
+                <p id="bank-balance-msg" class="text-xs mt-2"></p>
+            </div>
+
             <!-- Déclaration URSSAF — ce qui doit réellement être déclaré, pas juste un
                  chiffre estimé noyé dans les KPIs. Base = tout l'encaissé du mois
                  (précommandes et dons compris) : la micro-entreprise se déclare sur
@@ -19240,7 +19264,65 @@
 
         let _comptaCache = null;
 
+        // ── Solde bancaire (app_settings clé bank_balance) ──
+        async function loadBankBalance() {
+            const amountEl = document.getElementById('bank-balance-amount');
+            const metaEl = document.getElementById('bank-balance-meta');
+            if (!amountEl) return;
+            try {
+                const res = await adminFetch('/api/admin/data?section=bank-balance');
+                const data = await res.json();
+                if (!data.success) throw new Error(data.error);
+                const d = data.data;
+                const dateInput = document.getElementById('bank-balance-date');
+                if (!d) {
+                    amountEl.textContent = '—';
+                    metaEl.textContent = 'Aucun solde enregistré.';
+                    if (dateInput && !dateInput.value) dateInput.value = new Date().toISOString().slice(0, 10);
+                    return;
+                }
+                amountEl.textContent = d.montant.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
+                amountEl.className = 'text-3xl font-bold ' + (d.montant < 0 ? 'text-red-400' : 'text-green-400');
+                const jours = Math.floor((Date.now() - Date.parse(d.date + 'T12:00:00')) / 86400000);
+                const quand = new Date(d.date + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+                const ancien = jours >= 7 ? ` <span class="text-yellow-400/80">· saisi il y a ${jours} jours, à actualiser</span>` : '';
+                metaEl.innerHTML = `Solde au ${quand}${d.note ? ' · ' + escapeHtmlFront(d.note) : ''}${ancien}`;
+                document.getElementById('bank-balance-input').value = String(d.montant).replace('.', ',');
+                if (dateInput) dateInput.value = new Date().toISOString().slice(0, 10);
+                document.getElementById('bank-balance-note').value = d.note || '';
+            } catch (e) {
+                metaEl.textContent = 'Erreur de chargement : ' + e.message;
+            }
+        }
+
+        async function saveBankBalance(btn) {
+            const msg = document.getElementById('bank-balance-msg');
+            const orig = btn.innerHTML;
+            btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1.5"></i>Enregistrement…';
+            try {
+                const res = await adminFetch('/api/admin/data', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'save-bank-balance',
+                        montant: document.getElementById('bank-balance-input').value,
+                        date: document.getElementById('bank-balance-date').value,
+                        note: document.getElementById('bank-balance-note').value
+                    })
+                });
+                const data = await res.json();
+                if (!data.success) throw new Error(data.error || 'échec inconnu');
+                if (msg) { msg.textContent = 'Solde enregistré.'; msg.className = 'text-xs mt-2 text-teal-300/90'; }
+                await loadBankBalance();
+            } catch (e) {
+                if (msg) { msg.textContent = 'Erreur : ' + e.message; msg.className = 'text-xs mt-2 text-red-400/80'; }
+            } finally {
+                btn.disabled = false; btn.innerHTML = orig;
+            }
+        }
+
         async function loadComptabilite() {
+            loadBankBalance();
             const year = document.getElementById('compta-year')?.value || '2026';
             const month = document.getElementById('compta-month')?.value || '';
             const list = document.getElementById('compta-list');
