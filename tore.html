@@ -7011,13 +7011,13 @@ function showArrowForStep(stepIndex, isMatch) {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ intention, lang: 'fr' }), signal: ctrl.signal
       });
-      if (!r.ok) return { ok: false, verdict: 'indisponible' };
+      if (!r.ok) return { ok: false, verdict: 'indisponible', injoignable: true };
       const d = await r.json();
       if (d && d.indisponible === true) return { ok: false, verdict: 'indisponible' };
       return d && d.ok === false ? d : { ok: true };
     } catch (e) {
       // Panne, réseau coupé ou lenteur (> 7 s) : on demande de réessayer au lieu de laisser passer.
-      return { ok: false, verdict: 'indisponible' };
+      return { ok: false, verdict: 'indisponible', injoignable: true };
     } finally {
       clearTimeout(timer);
     }
@@ -7027,7 +7027,9 @@ function showArrowForStep(stepIndex, isMatch) {
     // Question oui/non : refus définitif (on ne mémorise pas le texte, donc le renvoyer tel quel
     // relance le contrôle). Les autres refus peuvent être maintenus en renvoyant à l'identique.
     if (d.verdict === 'indisponible') {
-      window.oradiaTrackEvent?.('intention_ia_indisponible');
+      // injoignable : la fonction du site n'a pas répondu (l'alerte part par une autre route du site) ;
+      // indisponible : la fonction a répondu mais l'appel IA a échoué (elle s'est signalée elle-même).
+      window.oradiaTrackEvent?.(d.injoignable ? 'intention_ia_injoignable' : 'intention_ia_indisponible');
       showIntentionHint("Nous n'avons pas pu vérifier votre question à l'instant. Réessayez dans un instant.");
       return;
     }

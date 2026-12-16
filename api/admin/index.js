@@ -10102,7 +10102,10 @@ Réponds en français, sans tiret long, format markdown compact.`
         const utmSource = String(body.utm_source || '').slice(0, 100) || null;
         // Étape nommée du funnel de conversion (facultatif) — voir funnel_events.
         const FUNNEL_EVENTS = ['intention_commencee', 'intention_bloquee', 'intention_saisie','tirage_lance', 'analyse_affichee', 'email_laisse', 'precommande_offre_ajoutee', 'precommande_checkout_lance', 'parrainage_lien_utilise',
-          'guidance_cta_clic', 'guidance_formule_clic', 'guidance_consentement', 'guidance_calendrier_affiche', 'guidance_calendrier_erreur', 'guidance_reservation'];
+          'guidance_cta_clic', 'guidance_formule_clic', 'guidance_consentement', 'guidance_calendrier_affiche', 'guidance_calendrier_erreur', 'guidance_reservation',
+          // Contrôle d'intention avant le tirage (lib/intention-check.js) : refus, refus maintenu, panne vue par le
+          // serveur, fonction injoignable vue par le navigateur (déclenche l'alerte, voir plus bas).
+          'intention_ia_refusee', 'intention_ia_maintenue', 'intention_ia_indisponible', 'intention_ia_injoignable'];
         const event = FUNNEL_EVENTS.includes(String(body.event || '')) ? body.event : null;
         if (!sessionId || (!pagePath && !event)) return res.status(204).end();
         // Rejette les requêtes qui ne proviennent pas réellement d'une page oradia.fr. Cet
@@ -10140,6 +10143,11 @@ Réponds en français, sans tiret long, format markdown compact.`
           || clientError === '[promise] No response';
         const sb = createClient(process.env.SUPABASE_URL || 'https://nxzetkdozynyutlbhxdx.supabase.co', process.env.SUPABASE_SERVICE_ROLE_KEY);
         if (clientError && isKnownClientNoise) return res.status(204).end();
+        // La fonction du contrôle d'intention (api/fenetre) est injoignable : elle ne peut pas se signaler
+        // elle-même, c'est donc le navigateur du visiteur qui prévient cette autre fonction.
+        if (event === 'intention_ia_injoignable') {
+          await require('../../lib/intention-alert.js').signalerIncident({ supabase: sb, type: 'injoignable', raison: `Signalé par le navigateur d'un visiteur (page ${pagePath || 'inconnue'})` });
+        }
         if (clientError) {
           await logSystemEvent(sb, {
             level: 'error',
