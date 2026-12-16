@@ -4657,6 +4657,39 @@ async function handleData(req, res) {
       });
     }
 
+    // ── Section contrôle d'intention : refus par motif et refus maintenus (30 derniers jours) ──
+    // Les événements viennent de tore.html / en/tore.html (POST /track → funnel_events). « Maintenu » =
+    // la personne a renvoyé le même texte refusé et est passée quand même.
+    if (section === 'intention-stats') {
+      const since = new Date(Date.now() - 30 * 86400000).toISOString();
+      const count = async (name) => {
+        const { count: n, error } = await supabase.from('funnel_events').select('*', { count: 'exact', head: true })
+          .eq('event_name', name).gte('created_at', since);
+        if (error) throw error;
+        return n || 0;
+      };
+      try {
+        const motifs = ['prediction', 'multiple', 'incomprehensible', 'fermee'];
+        const par_motif = {};
+        for (const m of motifs) {
+          par_motif[m] = {
+            refusees: await count('intention_ia_refusee_' + m),
+            maintenues: m === 'fermee' ? 0 : await count('intention_ia_maintenue_' + m)
+          };
+        }
+        return res.status(200).json({ success: true, data: {
+          migrationOk: true,
+          par_motif,
+          indisponibles: await count('intention_ia_indisponible'),
+          injoignables: await count('intention_ia_injoignable'),
+          // Événements du tout premier format (sans motif), conservés pour ne rien perdre.
+          anciens: { refusees: await count('intention_ia_refusee'), maintenues: await count('intention_ia_maintenue') }
+        } });
+      } catch (e) {
+        return res.status(200).json({ success: true, data: { migrationOk: false, error: e.message } });
+      }
+    }
+
     // ── Section synchronicité — stats d'étude (#31) ──
     // ── Section coûts du site (temps réel + abonnements fixes) ──
     if (section === 'costs') {
@@ -10105,7 +10138,10 @@ Réponds en français, sans tiret long, format markdown compact.`
           'guidance_cta_clic', 'guidance_formule_clic', 'guidance_consentement', 'guidance_calendrier_affiche', 'guidance_calendrier_erreur', 'guidance_reservation',
           // Contrôle d'intention avant le tirage (lib/intention-check.js) : refus, refus maintenu, panne vue par le
           // serveur, fonction injoignable vue par le navigateur (déclenche l'alerte, voir plus bas).
-          'intention_ia_refusee', 'intention_ia_maintenue', 'intention_ia_indisponible', 'intention_ia_injoignable'];
+          'intention_ia_refusee', 'intention_ia_maintenue', 'intention_ia_indisponible', 'intention_ia_injoignable',
+          // Même chose avec le motif du refus (lu par la carte « Contrôle de l'intention » de Surveillance).
+          'intention_ia_refusee_fermee', 'intention_ia_refusee_prediction', 'intention_ia_refusee_multiple', 'intention_ia_refusee_incomprehensible',
+          'intention_ia_maintenue_prediction', 'intention_ia_maintenue_multiple', 'intention_ia_maintenue_incomprehensible'];
         const event = FUNNEL_EVENTS.includes(String(body.event || '')) ? body.event : null;
         if (!sessionId || (!pagePath && !event)) return res.status(204).end();
         // Rejette les requêtes qui ne proviennent pas réellement d'une page oradia.fr. Cet

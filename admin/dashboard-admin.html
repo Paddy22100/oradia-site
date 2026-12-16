@@ -3547,6 +3547,15 @@
                 <div id="anuHealthContent" class="text-sm">—</div>
             </div>
 
+            <!-- Contrôle de l'intention avant le tirage -->
+            <div class="bg-[rgba(5,20,40,0.5)] border border-gold/20 rounded-xl p-5 mb-6">
+                <h4 class="text-gold text-sm font-semibold mb-1 uppercase tracking-wider flex items-center gap-2">
+                    <i class="fas fa-filter"></i> Contrôle de l'intention (30 derniers jours)
+                </h4>
+                <p class="text-xs text-light-gold/40 mb-4">Refus par motif, et part des refus « maintenus » : la personne a renvoyé le même texte et est passée quand même. Une part élevée de refus maintenus pour un motif signale un contrôle trop sévère.</p>
+                <div id="intentionStatsContent" class="text-sm">—</div>
+            </div>
+
             <!-- Parrainage : liens utilisés -->
             <div class="bg-[rgba(5,20,40,0.5)] border border-gold/20 rounded-xl p-5 mb-6">
                 <h4 class="text-gold text-sm font-semibold mb-4 uppercase tracking-wider flex items-center gap-2">
@@ -15924,8 +15933,56 @@
             }
         }
 
+        async function loadIntentionStats() {
+            const el = document.getElementById('intentionStatsContent');
+            if (!el) return;
+            el.innerHTML = '<span class="animate-pulse">…</span>';
+            try {
+                const res = await adminFetch('/api/admin/data?section=intention-stats');
+                const data = await res.json();
+                if (!data.success) throw new Error(data.error);
+                const d = data.data;
+                if (!d.migrationOk) {
+                    el.innerHTML = `<p class="text-red-400">⚠ Lecture impossible : ${escapeHtmlFront(d.error || 'erreur inconnue')} (table funnel_events ?).</p>`;
+                    return;
+                }
+                const labels = { prediction: 'Prédiction', multiple: 'Plusieurs questions', incomprehensible: 'Pas une question', fermee: 'Question oui / non' };
+                const motifs = ['prediction', 'multiple', 'incomprehensible', 'fermee'];
+                const totalRef = motifs.reduce((s, m) => s + d.par_motif[m].refusees, 0) + d.anciens.refusees;
+                if (totalRef === 0 && d.indisponibles === 0 && d.injoignables === 0) {
+                    el.innerHTML = '<p class="text-light-gold/40 italic">Aucun refus enregistré sur la période (ou les événements ne sont enregistrés que depuis le dernier déploiement).</p>';
+                    return;
+                }
+                const rows = motifs.map(m => {
+                    const r = d.par_motif[m].refusees, k = d.par_motif[m].maintenues;
+                    const definitif = m === 'fermee';
+                    const pct = r > 0 && !definitif ? Math.round((k / r) * 100) : null;
+                    let verdict = '<span class="text-light-gold/30">—</span>';
+                    if (definitif) verdict = '<span class="text-light-gold/40">refus définitif</span>';
+                    else if (r < 20) verdict = `<span class="text-light-gold/40">trop peu de cas (${r}/20)</span>`;
+                    else if (pct >= 50) verdict = '<span class="text-yellow-400">contrôle peut-être trop sévère</span>';
+                    else verdict = '<span class="text-green-400">cohérent</span>';
+                    const bar = pct === null ? '' : `<div class="h-1.5 bg-black/30 rounded mt-1"><div class="h-1.5 rounded bg-yellow-400/70" style="width:${pct}%"></div></div>`;
+                    return `<div class="grid grid-cols-12 gap-2 items-center py-2 border-b border-gold/10">
+                        <div class="col-span-4 text-light-gold/80">${labels[m]}</div>
+                        <div class="col-span-2 text-center"><span class="text-gold font-bold">${r}</span><div class="text-[10px] text-light-gold/40">refus</div></div>
+                        <div class="col-span-3 text-center"><span class="text-gold font-bold">${definitif ? '—' : k}</span>${pct === null ? '' : ` <span class="text-light-gold/50">(${pct} %)</span>`}<div class="text-[10px] text-light-gold/40">maintenus</div>${bar}</div>
+                        <div class="col-span-3 text-xs">${verdict}</div>
+                    </div>`;
+                }).join('');
+                const anciens = d.anciens.refusees + d.anciens.maintenues > 0
+                    ? `<p class="text-xs text-light-gold/40 mt-2">Événements sans motif (premier format) : ${d.anciens.refusees} refus, ${d.anciens.maintenues} maintenus.</p>` : '';
+                const pannes = (d.indisponibles + d.injoignables) > 0
+                    ? `<p class="text-xs mt-2 ${d.injoignables > 0 ? 'text-red-400/80' : 'text-yellow-400/80'}">Contrôle impossible pour des visiteurs : ${d.indisponibles} fois (IA en panne), ${d.injoignables} fois (fonction du site injoignable).</p>` : '';
+                el.innerHTML = rows + anciens + pannes;
+            } catch (e) {
+                el.innerHTML = `<p class="text-red-400">Erreur de chargement : ${escapeHtmlFront(e.message)}</p>`;
+            }
+        }
+
         async function loadMonitoring() {
             const setEl = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
+            loadIntentionStats();
             setEl('auditGlobalScore', '<span class="animate-pulse">…</span>');
             setEl('auditSummary', '<span class="animate-pulse">…</span>');
             setEl('auditScores', '<span class="animate-pulse">…</span>');
