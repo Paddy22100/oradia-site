@@ -3433,6 +3433,40 @@
                 </div>
             </div>
 
+            <!-- Ressenti et alignement avec l'analyse (lib/ressenti-stats.js), au-dessus des retours des participants -->
+            <div id="ressentiCard" style="margin-bottom:1.5rem;padding:1.25rem;border:1px solid rgba(212,175,55,0.3);border-radius:14px;background:rgba(5,20,40,0.5);">
+                <style>
+                    #ressentiCard .rs-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:.75rem}
+                    #ressentiCard .rs-tile{background:rgba(255,255,255,0.03);border:1px solid rgba(212,175,55,0.18);border-radius:12px;padding:.8rem;text-align:center}
+                    #ressentiCard .rs-big{font-size:1.8rem;font-weight:700;color:#f0c75e;line-height:1.1}
+                    #ressentiCard .rs-lab{font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:rgba(200,192,168,.6);margin-top:.35rem}
+                    #ressentiCard .rs-block{margin-top:1rem;padding:1rem;border-radius:12px;background:rgba(255,255,255,0.025);border:1px solid rgba(212,175,55,0.12)}
+                    #ressentiCard .rs-h{font-size:.92rem;font-weight:600;color:#f0c75e;margin:0 0 .15rem}
+                    #ressentiCard .rs-q{font-size:.78rem;color:rgba(200,192,168,.65);margin:0 0 .8rem;line-height:1.45}
+                    #ressentiCard .rs-row{display:flex;align-items:center;gap:.6rem;margin:.4rem 0}
+                    #ressentiCard .rs-name{width:10rem;font-size:.8rem;color:#e9e7df;flex:none}
+                    #ressentiCard .rs-track{flex:1;height:.95rem;border-radius:999px;background:rgba(255,255,255,0.07);overflow:hidden}
+                    #ressentiCard .rs-fill{height:100%;border-radius:999px}
+                    #ressentiCard .rs-val{width:3.2rem;text-align:right;font-size:.88rem;font-weight:700;color:#e9e7df;flex:none}
+                    #ressentiCard .rs-stack{display:flex;height:1.5rem;border-radius:999px;overflow:hidden;background:rgba(255,255,255,0.07)}
+                    #ressentiCard .rs-seg{display:flex;align-items:center;justify-content:center;font-size:.72rem;font-weight:700;color:#051428;min-width:0;overflow:hidden;white-space:nowrap}
+                    #ressentiCard .rs-badge{display:inline-block;padding:.22rem .75rem;border-radius:999px;font-size:.74rem;font-weight:600;margin-top:.55rem}
+                    #ressentiCard .rs-legend{display:flex;gap:1rem;flex-wrap:wrap;font-size:.72rem;color:rgba(200,192,168,.75);margin-top:.45rem}
+                    #ressentiCard .rs-dot{display:inline-block;width:.6rem;height:.6rem;border-radius:50%;margin-right:.3rem}
+                    #ressentiCard .rs-prog{height:.4rem;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden;margin-top:.35rem}
+                    #ressentiCard .rs-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:.75rem}
+                    #ressentiCard .rs-note{font-size:.74rem;color:rgba(200,192,168,.6);line-height:1.5;margin:.6rem 0 0}
+                </style>
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap;margin-bottom:.9rem;">
+                    <div>
+                        <h4 class="text-gold text-sm font-semibold uppercase tracking-wider" style="margin:0 0 .25rem;">Ressenti et alignement avec l'analyse</h4>
+                        <p style="margin:0;font-size:.78rem;color:rgba(200,192,168,.65);">Ce que la personne a ressenti avant de lire, comparé à l'analyse reçue.</p>
+                    </div>
+                    <button onclick="loadRessenti()" style="font-size:0.8rem;border:1px solid rgba(212,175,55,0.35);border-radius:8px;padding:0.35rem 0.8rem;color:#d4af37;background:transparent;cursor:pointer;">Actualiser</button>
+                </div>
+                <div id="ressentiBody" style="font-size:0.85rem;color:#e9e7df;line-height:1.5;">—</div>
+            </div>
+
             <!-- Retours des participants -->
             <div class="bg-[rgba(5,20,40,0.5)] border border-gold/20 rounded-xl p-5">
                 <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
@@ -3457,14 +3491,6 @@
                 <div id="syncTemoignages" class="space-y-3">—</div>
                 <div class="text-center mt-4"><button id="retoursMore" onclick="loadRetours(false)" class="hidden text-xs text-gold border border-gold/30 rounded-lg px-4 py-2 hover:bg-gold/10 transition">Charger plus</button></div>
             </div>
-        </section>
-                <!-- Étude ressenti / alignement avec l'analyse (lib/ressenti-stats.js) -->
-        <section id="ressentiCard" style="margin-top:2rem;padding:1.25rem;border:1px solid rgba(212,175,55,0.25);border-radius:14px;background:rgba(5,20,40,0.45);">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;margin-bottom:0.75rem;">
-                <h3 style="margin:0;font-size:1rem;color:#f0c75e;">Ressenti et alignement avec l'analyse</h3>
-                <button onclick="loadRessenti()" style="font-size:0.8rem;border:1px solid rgba(212,175,55,0.35);border-radius:8px;padding:0.35rem 0.8rem;color:#d4af37;background:transparent;cursor:pointer;">Actualiser</button>
-            </div>
-            <div id="ressentiBody" style="font-size:0.85rem;color:#e9e7df;line-height:1.6;">—</div>
         </section>
         </div><!-- /tab-synchronicity -->
 
@@ -15476,7 +15502,7 @@
             }
         }
 
-        // Étude ressenti / alignement : lit /api/admin/data?section=ressenti et affiche l'essentiel.
+        // Étude ressenti / alignement : lit /api/admin/data?section=ressenti et l'affiche en barres et jauges.
         async function loadRessenti() {
             const box = document.getElementById('ressentiBody');
             if (!box) return;
@@ -15485,43 +15511,85 @@
                 const res = await adminFetch('/api/admin/data?section=ressenti');
                 const j = await res.json();
                 if (!j.success) throw new Error(j.error || 'Erreur');
-                const d = j.data;
-                const nb = v => (v === null || v === undefined) ? '—' : String(v);
-                const pct = v => (v === null || v === undefined) ? '—' : (Math.round(v * 1000) / 10) + ' %';
-                const mean = v => (v === null || v === undefined) ? '—' : (Math.round(v * 10) / 10).toFixed(1);
-                const ligne = (titre, a) => {
-                    if (!a || a.n < 2) return `<li>${titre} : pas encore assez de données (n = ${a ? a.n : 0}).</li>`;
-                    const verdict = a.n < 30
-                        ? 'échantillon trop petit pour conclure'
-                        : (a.p < 0.05 ? 'écart au-delà du hasard' : 'pas distinguable du hasard');
-                    return `<li>${titre} : alignement réel ${pct(a.reel)}, hasard ${pct(a.hasard)}, écart ${pct(a.ecart)}, p = ${a.p.toFixed(3)} (n = ${a.n}) <em>${verdict}</em>.</li>`;
+                const d = j.data || {};
+                const SEUIL = 30; // nombre de paires avant tout verdict
+                const n0 = v => (typeof v === 'number' && isFinite(v)) ? v : 0;
+                const pc = (v, tot) => tot > 0 ? Math.round(v / tot * 100) : 0;
+                const pct = v => (v === null || v === undefined || !isFinite(v)) ? '—' : Math.round(v * 100) + ' %';
+                const mean = v => (v === null || v === undefined || !isFinite(v)) ? '—' : (Math.round(v * 10) / 10).toFixed(1);
+                const COL = { or: '#d4af37', gris: '#7c8aa5', vert: '#34d399', ambre: '#fbbf24', bleu: '#60a5fa', rose: '#f472b6' };
+
+                const tile = (big, lab) => `<div class="rs-tile"><div class="rs-big">${big}</div><div class="rs-lab">${lab}</div></div>`;
+                const barre = (nom, valeur, couleur) => `<div class="rs-row"><div class="rs-name">${nom}</div><div class="rs-track"><div class="rs-fill" style="width:${Math.max(0, Math.min(100, Math.round((valeur || 0) * 100)))}%;background:${couleur};"></div></div><div class="rs-val">${pct(valeur)}</div></div>`;
+                const pile = (parts) => {
+                    const tot = parts.reduce((s, p) => s + n0(p.n), 0);
+                    if (!tot) return '<div class="rs-stack"></div><div class="rs-legend"><span>Pas encore de données</span></div>';
+                    const segs = parts.filter(p => n0(p.n) > 0).map(p => `<div class="rs-seg" style="width:${n0(p.n) / tot * 100}%;background:${p.c};" title="${p.l} : ${p.n}">${pc(p.n, tot) >= 8 ? pc(p.n, tot) + ' %' : ''}</div>`).join('');
+                    const leg = parts.map(p => `<span><span class="rs-dot" style="background:${p.c};"></span>${p.l} (${n0(p.n)})</span>`).join('');
+                    return `<div class="rs-stack">${segs}</div><div class="rs-legend">${leg}</div>`;
                 };
+                const progression = n => `<div style="font-size:.72rem;color:rgba(200,192,168,.7);margin-top:.5rem;">${n} / ${SEUIL} paires pour pouvoir conclure</div><div class="rs-prog"><div class="rs-fill" style="width:${Math.min(100, n / SEUIL * 100)}%;background:${COL.or};"></div></div>`;
+                // Verdict en une pastille : gris (trop tôt), vert (net), ambre (pas de différence).
+                const verdict = (a, netTexte, rienTexte) => {
+                    if (!a || a.n < SEUIL || a.p === null || a.p === undefined) return `<span class="rs-badge" style="background:rgba(148,163,184,.18);color:#cbd5e1;">Trop tôt pour conclure</span>${progression(a ? a.n : 0)}`;
+                    return (a.p < 0.05 && a.ecart > 0)
+                        ? `<span class="rs-badge" style="background:rgba(52,211,153,.18);color:#6ee7b7;">${netTexte}</span>`
+                        : `<span class="rs-badge" style="background:rgba(251,191,36,.18);color:#fcd34d;">${rienTexte}</span>`;
+                };
+
+                const t = d.temoin || { n: 0 };
+                const h = d.alignementTous || { n: 0 };
+                const e = d.ecartTonalite || { plusLumineuse: 0, plusSombre: 0, proche: 0 };
                 const dc = d.declare || { oui: 0, en_partie: 0, non: 0 };
                 const lc = d.lecture || { A: 0, B: 0, C: 0 };
                 const sy = d.synchro || { avecMotCommun: {}, sansMotCommun: {} };
+                const parEsp = d.ecartParEspoir || {};
+
+                // Une ligne par espoir : qui espérait quoi, et lit-il plus lumineux que l'analyse ?
+                const LIB_ESP = { rassurant: 'Espérait être rassuré', stimulant: 'Espérait être stimulé', bousculant: 'Espérait être bousculé', aucun: 'Rien de précis' };
+                const lignesEsp = ['rassurant', 'stimulant', 'bousculant', 'aucun'].map(k => {
+                    const x = parEsp[k] || { n: 0, plusLumineuse: 0, plusSombre: 0, proche: 0 };
+                    return `<div style="margin-top:.7rem;"><div style="font-size:.78rem;color:#e9e7df;margin-bottom:.25rem;">${LIB_ESP[k]} <span style="color:rgba(200,192,168,.6);">(${x.n} personne${x.n > 1 ? 's' : ''})</span></div>${pile([{ l: 'Plus lumineuse', n: x.plusLumineuse, c: COL.ambre }, { l: 'Proche', n: x.proche, c: COL.gris }, { l: 'Plus sombre', n: x.plusSombre, c: COL.bleu }])}</div>`;
+                }).join('');
+                const rass = parEsp.rassurant || { n: 0, plusLumineuse: 0 };
+                const lectureQuiArrange = rass.n >= 10
+                    ? `<p class="rs-note" style="color:#fcd34d;">${pc(rass.plusLumineuse, rass.n)} % des personnes qui espéraient être rassurées lisent le tirage plus lumineux que l'analyse${pc(rass.plusLumineuse, rass.n) >= 50 ? " : signe possible d'une lecture qui arrange." : '.'}</p>`
+                    : '';
+
                 box.innerHTML = [
-                    d.migrationPending ? '<p style="color:#fbbf24;">Migration non exécutée : exécutez 01-migration-ressenti.sql.</p>' : '',
-                    `<p><strong>${nb(d.totalValides)}</strong> tirage(s) quantiques valides (${nb(d.exclusNonQuantiques)} exclu(s)), dont <strong>${nb(d.avecRessenti)}</strong> avec un ressenti, <strong>${nb(d.avantLecture)}</strong> saisi avant la lecture.</p>`,
-                    '<ul style="margin:0.5rem 0 0.75rem 1.1rem;list-style:disc;">',
-                    ligne('Tous ressentis', d.alignementTous),
-                    ligne('Avant lecture seulement (cas propre)', d.alignementAvantLecture),
-                    '</ul>',
-                    (() => {
-                        const t = d.temoin || { n: 0 };
-                        const gen = `${nb(d.temoinsGeneres)} témoin(s) généré(s), ${nb(t.n)} paire(s) exploitable(s) ; ${nb(d.aucunNeConvient)} personne(s) ont répondu « aucun ne convient ».`;
-                        if (!t.n || t.n < 2 || t.p === null || t.p === undefined) return `<p><strong>Contrôle avec analyse témoin</strong> (même intention, autres cartes, jamais montrée) : pas encore assez de données. ${gen}</p>`;
-                        const verdict = t.n < 30 ? 'échantillon trop petit pour conclure' : (t.p < 0.05 ? 'les vraies cartes collent mieux que le témoin, au-delà du hasard' : 'pas distinguable du témoin');
-                        return `<p><strong>Contrôle avec analyse témoin</strong> (même intention, autres cartes, jamais montrée) : accord avec les vraies cartes ${pct(t.reel)}, avec le témoin ${pct(t.temoin)}, écart ${pct(t.ecart)}, p = ${t.p.toFixed(3)} (n = ${t.n}) <em>${verdict}</em>. ${gen}</p>`;
-                    })(),
-                    `<p>Jugement déclaré : « Ça colle » ${dc.oui}, « En partie » ${dc.en_partie}, « Autre chose » ${dc.non}. Alignement mesuré moyen : ${pct(d.jaccardMoyenParDeclare && d.jaccardMoyenParDeclare.oui)} / ${pct(d.jaccardMoyenParDeclare && d.jaccardMoyenParDeclare.en_partie)} / ${pct(d.jaccardMoyenParDeclare && d.jaccardMoyenParDeclare.non)}.</p>`,
-                    `<p><strong>Zone de confort.</strong> Tonalité de la lecture de la personne comparée à celle de l'analyse (sur ${nb(d.avecDeuxCotes)} paires) : plus lumineuse ${nb(d.ecartTonalite && d.ecartTonalite.plusLumineuse)}, plus sombre ${nb(d.ecartTonalite && d.ecartTonalite.plusSombre)}, proche ${nb(d.ecartTonalite && d.ecartTonalite.proche)}.</p>`,
-                    `<p>Selon ce qu'elles espéraient entendre (plus lumineuse / plus sombre / proche) : ${['rassurant', 'stimulant', 'bousculant', 'aucun'].map(k => { const e = (d.ecartParEspoir || {})[k] || { n: 0, plusLumineuse: 0, plusSombre: 0, proche: 0 }; return `${k} (n = ${e.n}) ${e.plusLumineuse} / ${e.plusSombre} / ${e.proche}`; }).join(' ; ')}. Une lecture plus lumineuse chez celles qui espéraient être rassurées évoque une lecture qui arrange.</p>`,
-                    `<p>Lecture qui parle le plus : celle du dessus ${lc.A}, lecture B ${lc.B}, lecture C ${lc.C}.</p>`,
-                    `<p>Lien avec le questionnaire de synchronicités (score moyen /10) : avec au moins un mot en commun ${mean(sy.avecMotCommun.scoreMoyen)} (n = ${nb(sy.avecMotCommun.n)}), sans mot en commun ${mean(sy.sansMotCommun.scoreMoyen)} (n = ${nb(sy.sansMotCommun.n)}).</p>`,
-                    '<p style="color:rgba(200,192,168,0.6);font-style:italic;">Lecture exploratoire : le hasard est estimé en redistribuant les analyses entre les personnes. Ce contrôle ne neutralise pas un lien dû à l\'intention elle-même (une personne qui écrit « peur » dans son intention peut recevoir une lecture teintée de peur).</p>'
+                    d.migrationPending ? '<p style="color:#fbbf24;margin:0 0 .75rem;">Migration non exécutée : exécutez supabase-migration-ressenti.sql.</p>' : '',
+
+                    // 1. Chiffres clés
+                    `<div class="rs-grid">${tile(n0(d.totalValides), 'Tirages valides')}${tile(n0(d.avecRessenti), 'Lectures déposées')}${tile(n0(d.avecDeuxCotes), 'Paires comparables')}${tile(n0(t.n), 'Témoins prêts')}${tile(n0(d.aucunNeConvient), '« Aucun ne convient »')}</div>`,
+
+                    // 2. Les deux tests principaux
+                    '<div class="rs-two">',
+                    `<div class="rs-block"><p class="rs-h">Les cartes font-elles une différence ?</p><p class="rs-q">Pour la même question, le ressenti colle-t-il mieux à l'analyse des vraies cartes qu'à celle de cartes tirées au hasard (jamais montrée) ?</p>${barre('Vraies cartes', t.reel, COL.or)}${barre('Cartes au hasard', t.temoin, COL.gris)}${verdict(t, 'Les vraies cartes collent mieux, au-delà du hasard', 'Pas de différence avec les cartes au hasard')}</div>`,
+                    `<div class="rs-block"><p class="rs-h">L'analyse parle-t-elle à tout le monde ?</p><p class="rs-q">Le ressenti colle-t-il mieux à sa propre analyse qu'à celle d'une autre personne ? Sinon, c'est l'effet horoscope.</p>${barre('Sa propre analyse', h.reel, COL.or)}${barre('Analyse d\'une autre personne', h.hasard, COL.gris)}${verdict(h, 'Elle colle mieux que le hasard', 'Pas mieux que le hasard')}</div>`,
+                    '</div>',
+
+                    // 3. Zone de confort
+                    `<div class="rs-block"><p class="rs-h">Zone de confort</p><p class="rs-q">Les personnes lisent-elles leur tirage plus lumineux, pareil ou plus sombre que l'analyse ? (${n0(d.avecDeuxCotes)} paires)</p>${pile([{ l: 'Plus lumineuse', n: e.plusLumineuse, c: COL.ambre }, { l: 'Proche', n: e.proche, c: COL.gris }, { l: 'Plus sombre', n: e.plusSombre, c: COL.bleu }])}<details style="margin-top:.7rem;"><summary style="cursor:pointer;font-size:.78rem;color:#d4af37;">Selon ce que la personne espérait entendre</summary>${lignesEsp}</details>${lectureQuiArrange}</div>`,
+
+                    // 4. Ce qu'en disent les personnes
+                    '<div class="rs-two">',
+                    `<div class="rs-block"><p class="rs-h">« Cette lecture est-elle alignée avec ce que vous ressentez ? »</p><p class="rs-q">Réponse des personnes après lecture.</p>${pile([{ l: 'Ça colle', n: dc.oui, c: COL.vert }, { l: 'En partie', n: dc.en_partie, c: COL.ambre }, { l: 'Autre chose', n: dc.non, c: COL.gris }])}</div>`,
+                    `<div class="rs-block"><p class="rs-h">Quelle lecture parle le plus ?</p><p class="rs-q">La lecture principale ou l'une des deux lectures alternatives.</p>${pile([{ l: 'Celle du dessus', n: lc.A, c: COL.or }, { l: 'Lecture B', n: lc.B, c: COL.bleu }, { l: 'Lecture C', n: lc.C, c: COL.rose }])}</div>`,
+                    '</div>',
+
+                    // 5. Lien avec les synchronicités
+                    `<div class="rs-block"><p class="rs-h">Lien avec les synchronicités</p><p class="rs-q">Score moyen sur 10 donné dans le questionnaire de fin de fenêtre d'observation.</p><div class="rs-grid">${tile(mean(sy.avecMotCommun.scoreMoyen), 'Lecture avec un mot en commun (n = ' + n0(sy.avecMotCommun.n) + ')')}${tile(mean(sy.sansMotCommun.scoreMoyen), 'Lecture sans mot en commun (n = ' + n0(sy.sansMotCommun.n) + ')')}</div>${(n0(sy.avecMotCommun.n) < 10 || n0(sy.sansMotCommun.n) < 10) ? '<p class="rs-note">Trop peu de réponses pour comparer.</p>' : ''}</div>`,
+
+                    // 6. Mode d'emploi
+                    `<details style="margin-top:1rem;"><summary style="cursor:pointer;font-size:.8rem;color:#d4af37;">Comment lire ces chiffres</summary><div class="rs-note" style="margin-top:.5rem;">
+                        <p style="margin:0 0 .4rem;"><strong>Accord</strong> : part des mots en commun entre ce que la personne a choisi et la tonalité de l'analyse (100 % = mêmes mots).</p>
+                        <p style="margin:0 0 .4rem;"><strong>Au hasard</strong> : on refait le calcul en échangeant les analyses entre les personnes, sur le papier. Seul un écart net avec ce niveau compte.</p>
+                        <p style="margin:0 0 .4rem;"><strong>Cartes au hasard</strong> : en coulisses, une seconde analyse est écrite pour la même question avec d'autres cartes. Elle n'est jamais montrée. Elle retire ce qui vient de la question seule.</p>
+                        <p style="margin:0 0 .4rem;"><strong>Verdict</strong> : aucun avant ${SEUIL} paires. Vert = écart net au-delà du hasard, orange = pas de différence mesurable.</p>
+                        <p style="margin:0;font-style:italic;">Un résultat est un indice, pas une preuve : les mots de l'analyse sont estimés par l'IA, et les personnes qui participent s'auto-sélectionnent.</p></div></details>`
                 ].join('');
-            } catch (e) {
-                box.textContent = 'Indisponible : ' + (e && e.message ? e.message : e);
+            } catch (err) {
+                box.textContent = 'Indisponible : ' + (err && err.message ? err.message : err);
             }
         }
 
