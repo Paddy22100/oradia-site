@@ -306,6 +306,43 @@ async function handleResonance(req, res) {
 // Un petit appel IA juge si l'intention est une vraie question ouverte (voir lib/intention-check.js).
 // Fail-open partout : limite atteinte, interrupteur coupé ou panne => ok:true, jamais de blocage.
 // Interrupteur : INTENTION_CHECK_ENABLED=0. Plafond global : INTENTION_CHECK_DAILY_CAP (défaut 500).
+// Panne du contrôle d'intention : trace dans system_logs (onglet Surveillance du dashboard, niveau
+// erreur) et mail à contact@oradia.fr. Anti-rafale : au plus 1 ligne de log par minute et 1 mail
+// par heure, pour qu'une longue panne ne noie ni les logs ni la boîte mail. Ne lève jamais.
+async function signalerPanneIntention(raison) {
+  try {
+    const message = `Contrôle d'intention indisponible : les visiteurs voient « Réessayez dans un instant » et ne peuvent plus lancer de tirage. ${raison || ''}`.trim();
+    const log = await hitRateLimit(supabase, { bucket: 'intention-panne-log', key: 'all', windowSeconds: 60, max: 1 });
+    if (log.allowed) {
+      await supabase.from('system_logs').insert({
+        level: 'error', source: 'intention-check', method: 'POST', path: '/api/fenetre/intention-check',
+        status_code: 503, message, details: { raison: raison || null, coupe_circuit: 'INTENTION_CHECK_ENABLED=0 dans Vercel, puis redéployer' }
+      });
+    }
+    const mail = await hitRateLimit(supabase, { bucket: 'intention-panne-mail', key: 'all', windowSeconds: 3600, max: 1 });
+    if (!mail.allowed || !process.env.BREVO_API_KEY) return;
+    await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: { 'api-key': process.env.BREVO_API_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sender: { name: 'Oradia Système', email: 'contact@oradia.fr' },
+        to: [{ email: 'contact@oradia.fr' }],
+        subject: '⚠️ Oradia — Contrôle d\'intention en panne : les tirages sont bloqués',
+        htmlContent: `
+          <p>Le contrôle IA de l'intention avant le tirage ne répond plus.</p>
+          <p><strong>Conséquence :</strong> les visiteurs voient « Réessayez dans un instant » et ne peuvent plus lancer de tirage tant que la panne dure.</p>
+          <p><strong>Raison :</strong> ${String(raison || 'inconnue').replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]))}</p>
+          <p><strong>Pour rouvrir les tirages tout de suite :</strong> dans Vercel, ajoutez la variable d'environnement <code>INTENTION_CHECK_ENABLED</code> avec la valeur <code>0</code>, puis redéployez. Le formulaire repasse au contrôle local seul. Remettez-la à <code>1</code> (ou supprimez-la) une fois la panne terminée.</p>
+          <p><a href="https://vercel.com/paddy22100s-projects/oradia-site/settings/environment-variables">→ Ouvrir les variables Vercel</a></p>
+          <p>Le détail est dans le dashboard, onglet Surveillance (source <code>intention-check</code>). Ce mail est envoyé au plus une fois par heure.</p>`
+      }),
+      signal: AbortSignal.timeout(8000)
+    });
+  } catch (e) {
+    console.warn('[fenetre/intention-check] signalement de panne échoué:', e.message);
+  }
+}
+
 async function handleIntentionCheck(req, res) {
   const passer = { success: true, ok: true, verdict: 'ok', reformulation: null };
   let body;
@@ -327,6 +364,7 @@ async function handleIntentionCheck(req, res) {
   if (!global.allowed) return res.status(200).json(passer);
 
   const r = await verifierIntention({ intention, lang: body.lang === 'en' ? 'en' : 'fr' });
+  if (r.indisponible === true) waitUntil(signalerPanneIntention(r.raison));
   // indisponible : l'appel IA a réellement échoué (panne, lenteur, réponse illisible). Le navigateur
   // demande alors de réessayer. Limites atteintes et interrupteur coupé passent sans cet indicateur.
   return res.status(200).json({ success: true, ok: r.ok, verdict: r.verdict, reformulation: r.reformulation, indisponible: r.indisponible === true });
