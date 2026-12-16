@@ -410,6 +410,10 @@
                 <i class="fas fa-calculator w-4 text-center"></i>
                 <span>Comptabilité</span>
             </div>
+            <div class="nav-item" onclick="showTab('logistique')" id="nav-logistique">
+                <i class="fas fa-ship w-4 text-center"></i>
+                <span>Logistique &amp; import</span>
+            </div>
             <div class="nav-item" onclick="showTab('exports')" id="nav-exports">
                 <i class="fas fa-download w-4 text-center"></i>
                 <span>Exports</span>
@@ -5177,6 +5181,23 @@
         </div><!-- /tab-exports -->
 
         <!-- ══ ONGLET : PARAMÈTRES ══ -->
+        <div id="tab-logistique" class="tab-panel">
+        <section class="mb-10">
+            <div class="mb-6 flex items-start justify-between flex-wrap gap-3">
+                <div>
+                    <h3 class="cormorant text-2xl font-bold text-gold">Logistique &amp; import</h3>
+                    <p class="text-light-gold/50 text-sm mt-1">Du fabricant en Chine jusqu'à Trévron : colisage, transitaire, douane, coûts et suivi. Tout se modifie ici.</p>
+                </div>
+                <div class="flex items-center gap-3">
+                    <span id="logi-dirty" class="text-xs text-orange-300 hidden"><i class="fas fa-circle text-[6px] mr-1 align-middle"></i>Modifications non enregistrées</span>
+                    <button onclick="saveLogistique(this)" class="bg-gold text-night-blue font-semibold px-4 py-2 rounded-lg hover:bg-light-gold transition text-sm"><i class="fas fa-save mr-1.5"></i>Enregistrer</button>
+                </div>
+            </div>
+            <div id="logi-msg" class="text-xs mb-3"></div>
+            <div id="logi-root"><p class="text-light-gold/40 text-sm">Chargement…</p></div>
+        </section>
+        </div>
+
         <div id="tab-settings" class="tab-panel">
 
         <div class="flex gap-2 mb-8 border-b border-gold/15 pb-px">
@@ -5339,6 +5360,7 @@
             synchronicity:      'Retour fenêtres d\'observation',
             etude:              'Étude rétrocausalité',
             comptabilite:       'Comptabilité',
+            logistique:         'Logistique & import',
             exports:            'Exports CSV',
             journal:            'Journal admin',
             monitoring:         'Surveillance du site',
@@ -5373,6 +5395,7 @@
             if (name === 'analytics')      { loadAnalytics(); nlLoadCampaignStats(); }
             if (name === 'etude')          { loadExperiment(); loadConcordanceTirages(); }
             if (name === 'comptabilite')   { loadComptabilite(); loadCosts(); }
+            if (name === 'logistique')     loadLogistique();
             if (name === 'insights')       loadIntentionsList();
             if (name === 'exports')        renderExports();
             if (name === 'settings')       { loadSettings(); loadFeatureFlags(); }
@@ -16437,6 +16460,364 @@
             document.getElementById('settings-subtab-btn-entreprise')?.classList.toggle('border-transparent', name !== 'entreprise');
             document.getElementById('settings-subtab-btn-entreprise')?.classList.toggle('text-light-gold/50', name !== 'entreprise');
             if (name === 'entreprise') loadCompanyInfo();
+        }
+
+        // ══════════ LOGISTIQUE & IMPORT ══════════
+        // Transport de l'oracle de l'usine (Chine) à Trévron. Données dans app_settings
+        // (clé logistics_import) via /api/admin/data?section=logistics-import ; valeurs par
+        // défaut et validation côté serveur dans lib/logistics-import.js.
+        let _logi = null, _logiDirty = false;
+
+        // <logistics-calc>
+        // Coût de revient pour 1 000 coffrets. Fonction pure (testée dans __tests__/logistics-import.test.js).
+        // Valeur en douane = FOB + les lignes de transport cochées « valeur en douane » (par défaut le fret maritime seul).
+        function logiCompute(d) {
+            const QTY = 1000;
+            const rate = Number(d.rate) || 0;
+            const fobUsd = Number(d.fobUsd && d.fobUsd['1000']) || 0;
+            const fob = fobUsd * rate * QTY;
+            const lines = (d.transport && d.transport.lines) || [];
+            const transport = lines.reduce((s, l) => s + (Number(l.amount) || 0), 0);
+            const customsFreight = lines.reduce((s, l) => s + (l.customsValue ? (Number(l.amount) || 0) : 0), 0);
+            const customsValue = fob + customsFreight;
+            const dg = d.douane || {};
+            const hasDuty = dg.dutyRate !== null && dg.dutyRate !== undefined && dg.dutyRate !== '' && Number.isFinite(Number(dg.dutyRate));
+            const duties = hasDuty ? customsValue * Number(dg.dutyRate) / 100 : null;
+            const vatRate = Number.isFinite(Number(dg.vatRate)) ? Number(dg.vatRate) : 20;
+            const vat = (customsValue + (duties || 0)) * vatRate / 100;
+            const total = fob + transport + (duties || 0) + vat;
+            return {
+                qty: QTY, fob, transport, customsValue, duties, vat, vatRate, total,
+                perUnit: { fob: fob / QTY, transport: transport / QTY, duties: duties === null ? null : duties / QTY, vat: vat / QTY, total: total / QTY },
+                incomplete: !hasDuty,
+                transportEstimated: lines.some(l => l.status !== 'confirme')
+            };
+        }
+        // </logistics-calc>
+
+        const LOGI_CARD = 'bg-[rgba(5,20,40,0.6)] rounded-2xl border border-gold/30 p-5';
+        const LOGI_IN = 'w-full bg-[rgba(5,20,40,0.6)] border border-gold/20 rounded-lg px-2 py-1.5 text-light-gold text-sm outline-none focus:border-gold/50';
+        const LOGI_BTN = 'text-xs text-gold/70 border border-gold/30 rounded-lg px-3 py-1.5 hover:bg-gold/10 transition';
+        const LOGI_STATUS_LABELS = { confirme: 'Confirmé', estime: 'Estimé' };
+        const LOGI_STEP_LABELS = { a_venir: 'À venir', en_cours: 'En cours', fait: 'Fait' };
+        const LOGI_BADGE = {
+            confirme: 'text-green-300 border-green-400/30 bg-green-500/10',
+            estime:   'text-orange-300 border-orange-400/30 bg-orange-500/10',
+            attente:  'text-gold/70 border-gold/30 bg-gold/5'
+        };
+        const logiBadge = (kind, label) => `<span class="inline-block text-xs border rounded-full px-2 py-0.5 ${LOGI_BADGE[kind]}">${factEsc(label)}</span>`;
+        const logiEur = (n) => (Number(n) || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+
+        function logiSetPath(path, value) {
+            const keys = path.split('.');
+            let o = _logi;
+            for (let i = 0; i < keys.length - 1; i++) o = o[keys[i]];
+            o[keys[keys.length - 1]] = value;
+        }
+        function logiGetPath(path) {
+            return path.split('.').reduce((o, k) => (o == null ? o : o[k]), _logi);
+        }
+        function logiMarkDirty() {
+            _logiDirty = true;
+            document.getElementById('logi-dirty')?.classList.remove('hidden');
+        }
+        function logiEdit(path, el, kind) {
+            let v;
+            if (kind === 'bool') v = !!el.checked;
+            else if (kind === 'num') v = el.value === '' ? '' : Number(el.value);
+            else v = el.value;
+            if (path === 'douane.dutyRate' && v === '') v = null;
+            logiSetPath(path, v);
+            logiMarkDirty();
+            logiRenderSummary();
+            logiRenderHints();
+        }
+        function logiInput(path, opts = {}) {
+            const type = opts.type || 'text';
+            const val = logiGetPath(path);
+            return `<input type="${type}" ${opts.step ? `step="${opts.step}"` : ''} ${opts.min != null ? `min="${opts.min}"` : ''} value="${factEsc(val)}" ${opts.ph ? `placeholder="${factEsc(opts.ph)}"` : ''} oninput="logiEdit('${path}', this, '${type === 'number' ? 'num' : 'str'}')" class="${LOGI_IN} ${opts.cls || ''}" ${opts.label ? `aria-label="${factEsc(opts.label)}"` : ''}>`;
+        }
+        function logiSelect(path, options, cls = '') {
+            const val = logiGetPath(path);
+            return `<select onchange="logiEdit('${path}', this, 'str')" class="${LOGI_IN} ${cls}">${options.map(([v, l]) => `<option value="${v}" ${v === val ? 'selected' : ''}>${factEsc(l)}</option>`).join('')}</select>`;
+        }
+        function logiRemoveBtn(listPath, i) {
+            return `<button type="button" onclick="logiRemove('${listPath}', ${i})" class="text-red-400/60 hover:text-red-300 text-sm px-2" title="Supprimer" aria-label="Supprimer"><i class="fas fa-trash-alt"></i></button>`;
+        }
+
+        const LOGI_RENDER = { 'transport.lines': () => renderLogiCosts(), contacts: () => renderLogiContacts(), actions: () => renderLogiActions() };
+        const LOGI_NEW = {
+            'transport.lines': () => ({ id: 'l' + Date.now().toString(36), label: '', amount: 0, status: 'estime', customsValue: false }),
+            contacts: () => ({ id: 'c' + Date.now().toString(36), name: '', org: '', role: '', email: '', tel: '', url: '', note: '' }),
+            actions: () => ({ id: 'a' + Date.now().toString(36), label: '', note: '', due: '', done: false })
+        };
+        function logiAdd(listPath) {
+            logiGetPath(listPath).push(LOGI_NEW[listPath]());
+            logiMarkDirty();
+            LOGI_RENDER[listPath]();
+        }
+        function logiRemove(listPath, i) {
+            logiGetPath(listPath).splice(i, 1);
+            logiMarkDirty();
+            LOGI_RENDER[listPath]();
+        }
+
+        // ── Chronologie ──
+        function renderLogiTimeline() {
+            const el = document.getElementById('logi-card-timeline');
+            if (!el) return;
+            const rows = _logi.timeline.map((s, i) => {
+                const p = `timeline.${i}`;
+                const icon = s.status === 'fait' ? '<i class="fas fa-check-circle text-green-400"></i>' : (s.status === 'en_cours' ? '<i class="fas fa-spinner text-orange-300"></i>' : '<i class="far fa-circle text-gold/40"></i>');
+                return `<div class="border-b border-gold/10 pb-3 last:border-0 last:pb-0">
+                    <div class="grid grid-cols-1 md:grid-cols-12 gap-2 items-center">
+                        <div class="md:col-span-3 text-light-gold/90 font-semibold text-sm flex items-center gap-2">${icon}<span>${i + 1}. ${factEsc(s.label)}</span></div>
+                        <div class="md:col-span-2">${logiInput(p + '.date', { type: 'date', label: 'Date de ' + s.label })}</div>
+                        <div class="md:col-span-2">${logiSelect(p + '.dateType', [['prevue', 'Date prévue'], ['reelle', 'Date réelle']])}</div>
+                        <div class="md:col-span-2">${logiSelect(p + '.status', [['a_venir', 'À venir'], ['en_cours', 'En cours'], ['fait', 'Fait']])}</div>
+                        <div class="md:col-span-3">${logiInput(p + '.note', { ph: 'Note', label: 'Note ' + s.label })}</div>
+                    </div>
+                    <div id="logi-hint-${factEsc(s.id)}" class="text-xs text-teal-300/70 mt-1 md:ml-1"></div>
+                </div>`;
+            }).join('');
+            el.innerHTML = `<div class="${LOGI_CARD}">
+                <h4 class="cormorant text-lg font-bold text-gold mb-3"><i class="fas fa-route mr-2"></i>Chronologie</h4>
+                <div class="space-y-3">${rows}</div>
+                <p class="text-light-gold/30 text-xs mt-3">Les dates sont indicatives tant qu'elles sont « prévues » : passez-les en « réelles » quand l'étape est effective.</p>
+            </div>`;
+            logiRenderHints();
+        }
+        // Aide à la lecture : arrivée au Havre ≈ départ + 35 jours (transit LCL annoncé 34 à 35 jours).
+        function logiRenderHints() {
+            const dep = _logi?.timeline.find(s => s.id === 'depart');
+            const arr = _logi?.timeline.find(s => s.id === 'arrivee');
+            const el = document.getElementById('logi-hint-arrivee');
+            if (!el || !dep || !arr) return;
+            el.textContent = (dep.date && !arr.date) ? `Arrivée estimée vers le ${factDateFr(factAddDays(dep.date, 35))} (départ + 35 jours de transit).` : '';
+        }
+
+        // ── Coûts ──
+        function renderLogiCosts() {
+            const el = document.getElementById('logi-card-costs');
+            if (!el) return;
+            const fobRows = ['1000', '2000', '3000', '5000'].map(q => `<div><label class="text-light-gold/50 text-xs block mb-1">${q} ex.</label>${logiInput('fobUsd.' + q, { type: 'number', step: '0.01', min: 0, label: 'Prix FOB à ' + q + ' exemplaires' })}</div>`).join('');
+            const lineRows = _logi.transport.lines.map((l, i) => {
+                const p = `transport.lines.${i}`;
+                return `<div class="grid grid-cols-12 gap-2 items-center">
+                    <div class="col-span-12 md:col-span-5">${logiInput(p + '.label', { ph: 'Poste', label: 'Poste de transport' })}</div>
+                    <div class="col-span-5 md:col-span-2">${logiInput(p + '.amount', { type: 'number', step: '0.01', min: 0, label: 'Montant en euros' })}</div>
+                    <div class="col-span-7 md:col-span-2">${logiSelect(p + '.status', [['confirme', 'Confirmé'], ['estime', 'Estimé']])}</div>
+                    <label class="col-span-9 md:col-span-2 flex items-center gap-2 text-xs text-light-gold/60 cursor-pointer"><input type="checkbox" class="accent-gold" ${l.customsValue ? 'checked' : ''} onchange="logiEdit('${p}.customsValue', this, 'bool')"> Valeur en douane</label>
+                    <div class="col-span-3 md:col-span-1 text-right">${logiRemoveBtn('transport.lines', i)}</div>
+                </div>`;
+            }).join('');
+            el.innerHTML = `<div class="${LOGI_CARD}">
+                <h4 class="cormorant text-lg font-bold text-gold mb-3"><i class="fas fa-euro-sign mr-2"></i>Coûts</h4>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5">
+                    <div>
+                        <label class="text-light-gold/50 text-xs block mb-1">Taux USD → EUR</label>
+                        ${logiInput('rate', { type: 'number', step: '0.0001', min: 0, label: 'Taux de change dollar vers euro' })}
+                        <p class="text-light-gold/30 text-xs mt-1">${factEsc(_logi.rateNote || '')}</p>
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="text-light-gold/50 text-xs block mb-1">Prix FOB Shanghai par coffret, en dollars (devis Whatz du 30/11/2026)</label>
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-2">${fobRows}</div>
+                        <div class="mt-2 max-w-[180px]">${logiSelect('fobStatus', [['confirme', 'Prix confirmé'], ['estime', 'Prix estimé']])}</div>
+                    </div>
+                </div>
+
+                <div class="mb-5">
+                    <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
+                        <h5 class="text-gold/80 font-semibold text-sm">Devis du transitaire (en euros)</h5>
+                        <div class="w-48">${logiSelect('transport.priceMode', [['a_confirmer', 'HT ou TTC : à confirmer'], ['ht', 'Montants HT'], ['ttc', 'Montants TTC']])}</div>
+                    </div>
+                    <div class="space-y-2">${lineRows}</div>
+                    <button type="button" onclick="logiAdd('transport.lines')" class="${LOGI_BTN} mt-3"><i class="fas fa-plus mr-1"></i>Ajouter un poste</button>
+                    <p class="text-light-gold/30 text-xs mt-2">La case « Valeur en douane » indique les postes ajoutés au prix FOB pour calculer droits et TVA à l'import (par défaut : le fret maritime seul). À confirmer avec la douane.</p>
+                </div>
+
+                <div class="mb-5 bg-[rgba(5,20,40,0.5)] border border-gold/15 rounded-xl p-4">
+                    <h5 class="text-gold/80 font-semibold text-sm mb-3"><i class="fas fa-landmark mr-1.5"></i>Douane et taxes à l'import</h5>
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+                        <div><label class="text-light-gold/50 text-xs block mb-1">Droits de douane (%)</label>${logiInput('douane.dutyRate', { type: 'number', step: '0.1', min: 0, ph: 'En attente', label: 'Taux de droits de douane' })}</div>
+                        <div><label class="text-light-gold/50 text-xs block mb-1">Code de nomenclature</label>${logiInput('douane.nomenclature', { ph: 'En attente', label: 'Code de nomenclature' })}</div>
+                        <div><label class="text-light-gold/50 text-xs block mb-1">TVA à l'import (%)</label>${logiInput('douane.vatRate', { type: 'number', step: '0.1', min: 0, label: 'Taux de TVA à l\'import' })}</div>
+                        <div><label class="text-light-gold/50 text-xs block mb-1">Numéro EORI</label>${logiInput('douane.eori', { ph: 'À demander', label: 'Numéro EORI' })}</div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
+                        <div><label class="text-light-gold/50 text-xs block mb-1">Note douane</label>${logiInput('douane.note', { label: 'Note douane' })}</div>
+                        <div><label class="text-light-gold/50 text-xs block mb-1">Note EORI</label>${logiInput('douane.eoriNote', { label: 'Note EORI' })}</div>
+                    </div>
+                </div>
+
+                <div id="logi-summary"></div>
+            </div>`;
+            logiRenderSummary();
+        }
+        function logiRenderSummary() {
+            const el = document.getElementById('logi-summary');
+            if (!el || !_logi) return;
+            const c = logiCompute(_logi);
+            const u = c.perUnit;
+            const fobKind = _logi.fobStatus === 'confirme' ? 'confirme' : 'estime';
+            const trKind = c.transportEstimated ? 'estime' : 'confirme';
+            const modeTxt = { a_confirmer: 'HT ou TTC à confirmer', ht: 'montants HT', ttc: 'montants TTC' }[_logi.transport.priceMode];
+            const row = (label, unit, total, badge, hint) => `<tr class="border-b border-gold/10">
+                <td class="py-2 pr-3 text-light-gold/80">${label}${hint ? `<div class="text-light-gold/30 text-xs">${hint}</div>` : ''}</td>
+                <td class="py-2 pr-3 text-right whitespace-nowrap">${unit}</td>
+                <td class="py-2 pr-3 text-right whitespace-nowrap">${total}</td>
+                <td class="py-2 text-right">${badge}</td></tr>`;
+            const dutyKnown = c.duties !== null;
+            const totalBadge = c.incomplete ? logiBadge('attente', 'Incomplet : droits en attente') : logiBadge('estime', 'Estimé');
+            el.innerHTML = `<h5 class="text-gold/80 font-semibold text-sm mb-2">Coût de revient estimé</h5>
+                <div class="overflow-x-auto"><table class="w-full text-sm">
+                    <thead><tr class="text-light-gold/40 text-xs border-b border-gold/20"><th class="text-left py-2 pr-3">Poste</th><th class="text-right py-2 pr-3">Par coffret</th><th class="text-right py-2 pr-3">Pour ${c.qty.toLocaleString('fr-FR')} coffrets</th><th class="text-right py-2">Statut</th></tr></thead>
+                    <tbody>
+                        ${row('Fabrication FOB Shanghai', logiEur(u.fob), logiEur(c.fob), logiBadge(fobKind, LOGI_STATUS_LABELS[fobKind]), `${(Number(_logi.fobUsd['1000']) || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2 })} $ × ${_logi.rate}`)}
+                        ${row('Transport et frais (transitaire)', logiEur(u.transport), logiEur(c.transport), logiBadge(trKind, LOGI_STATUS_LABELS[trKind]), factEsc(modeTxt))}
+                        ${row('Droits de douane', dutyKnown ? logiEur(u.duties) : '<span class="text-light-gold/40">En attente</span>', dutyKnown ? logiEur(c.duties) : '<span class="text-light-gold/40">En attente</span>', logiBadge(dutyKnown ? 'estime' : 'attente', dutyKnown ? 'Estimé' : 'En attente'), `${dutyKnown ? _logi.douane.dutyRate + ' % de ' : 'Taux inconnu ; base : '}${logiEur(c.customsValue)} de valeur en douane`)}
+                        ${row(`TVA à l'import (${c.vatRate} %, non récupérable)`, logiEur(u.vat), logiEur(c.vat), logiBadge('estime', 'Estimé'), dutyKnown ? 'Sur valeur en douane + droits' : 'Hors droits de douane, à recalculer quand le taux sera connu')}
+                        <tr><td class="pt-3 pr-3 text-gold font-semibold">Total</td><td class="pt-3 pr-3 text-right text-gold font-semibold whitespace-nowrap">${logiEur(u.total)}</td><td class="pt-3 pr-3 text-right text-gold font-semibold whitespace-nowrap">${logiEur(c.total)}</td><td class="pt-3 text-right">${totalBadge}</td></tr>
+                    </tbody>
+                </table></div>
+                ${_logi.transport.priceMode === 'ht' ? '<p class="text-orange-300/80 text-xs mt-2"><i class="fas fa-triangle-exclamation mr-1"></i>Montants du transitaire en HT : une TVA peut s\'y ajouter et ne serait pas récupérable (franchise de TVA).</p>' : ''}`;
+        }
+
+        // ── Actions en attente ──
+        function renderLogiActions() {
+            const el = document.getElementById('logi-card-actions');
+            if (!el) return;
+            const pending = _logi.actions.filter(a => !a.done).length;
+            const rows = _logi.actions.map((a, i) => {
+                const p = `actions.${i}`;
+                return `<div class="grid grid-cols-12 gap-2 items-start border-b border-gold/10 pb-3 last:border-0">
+                    <label class="col-span-1 pt-1.5 flex justify-center cursor-pointer"><input type="checkbox" class="accent-gold w-4 h-4" ${a.done ? 'checked' : ''} onchange="logiEdit('${p}.done', this, 'bool'); renderLogiActions()" aria-label="Fait"></label>
+                    <div class="col-span-11 md:col-span-6 space-y-1.5">
+                        ${logiInput(p + '.label', { ph: 'Action', cls: a.done ? 'line-through opacity-50' : 'font-semibold', label: 'Action' })}
+                        ${logiInput(p + '.note', { ph: 'Détail', cls: 'text-xs', label: 'Détail' })}
+                    </div>
+                    <div class="col-span-8 md:col-span-4 md:col-start-8">${logiInput(p + '.due', { type: 'date', label: 'Échéance' })}</div>
+                    <div class="col-span-4 md:col-span-1 text-right">${logiRemoveBtn('actions', i)}</div>
+                </div>`;
+            }).join('');
+            el.innerHTML = `<div class="${LOGI_CARD}">
+                <h4 class="cormorant text-lg font-bold text-gold mb-3"><i class="fas fa-list-check mr-2"></i>Actions en attente <span class="text-light-gold/40 text-sm font-normal">(${pending} à faire)</span></h4>
+                <div class="space-y-3">${rows || '<p class="text-light-gold/40 text-sm">Aucune action.</p>'}</div>
+                <button type="button" onclick="logiAdd('actions')" class="${LOGI_BTN} mt-3"><i class="fas fa-plus mr-1"></i>Ajouter une action</button>
+            </div>`;
+        }
+
+        // ── Contacts ──
+        function renderLogiContacts() {
+            const el = document.getElementById('logi-card-contacts');
+            if (!el) return;
+            const cards = _logi.contacts.map((c, i) => {
+                const p = `contacts.${i}`;
+                const links = [
+                    c.email ? `<a href="mailto:${factEsc(c.email)}" class="text-teal-300/80 hover:text-teal-200"><i class="fas fa-envelope mr-1"></i>${factEsc(c.email)}</a>` : '',
+                    c.tel ? `<a href="tel:${factEsc(c.tel.replace(/\s+/g, ''))}" class="text-teal-300/80 hover:text-teal-200"><i class="fas fa-phone mr-1"></i>${factEsc(c.tel)}</a>` : '',
+                    /^https?:\/\//.test(c.url) ? `<a href="${factEsc(c.url)}" target="_blank" rel="noopener noreferrer" class="text-teal-300/80 hover:text-teal-200"><i class="fas fa-globe mr-1"></i>Site</a>` : ''
+                ].filter(Boolean).join('<span class="text-gold/20 mx-2">|</span>');
+                return `<div class="bg-[rgba(5,20,40,0.5)] border border-gold/15 rounded-xl p-4">
+                    <div class="flex items-start justify-between gap-2 mb-2">
+                        <div class="text-light-gold/90 font-semibold">${factEsc(c.name || 'Nouveau contact')}<span class="text-light-gold/40 font-normal text-sm"> ${c.org ? '· ' + factEsc(c.org) : ''}</span></div>
+                        ${logiRemoveBtn('contacts', i)}
+                    </div>
+                    ${links ? `<div class="text-xs mb-3">${links}</div>` : ''}
+                    <div class="grid grid-cols-2 gap-2">
+                        ${logiInput(p + '.name', { ph: 'Nom', label: 'Nom' })}${logiInput(p + '.org', { ph: 'Société', label: 'Société' })}
+                        <div class="col-span-2">${logiInput(p + '.role', { ph: 'Rôle', label: 'Rôle' })}</div>
+                        ${logiInput(p + '.email', { ph: 'Courriel', label: 'Courriel' })}${logiInput(p + '.tel', { ph: 'Téléphone', label: 'Téléphone' })}
+                        <div class="col-span-2">${logiInput(p + '.url', { ph: 'Site web (https://…)', label: 'Site web' })}</div>
+                        <div class="col-span-2">${logiInput(p + '.note', { ph: 'Note', label: 'Note' })}</div>
+                    </div>
+                </div>`;
+            }).join('');
+            el.innerHTML = `<div class="${LOGI_CARD}">
+                <h4 class="cormorant text-lg font-bold text-gold mb-3"><i class="fas fa-address-book mr-2"></i>Contacts</h4>
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">${cards}</div>
+                <button type="button" onclick="logiAdd('contacts')" class="${LOGI_BTN} mt-3"><i class="fas fa-plus mr-1"></i>Ajouter un contact</button>
+            </div>`;
+        }
+
+        // ── Cartes « libellé / valeur » : colisage, fabricant, transitaire ──
+        function renderLogiKv(elId, title, icon, listPath) {
+            const el = document.getElementById(elId);
+            if (!el) return;
+            const rows = logiGetPath(listPath).map((r, i) => `<div>
+                <label class="text-light-gold/50 text-xs block mb-1">${factEsc(r.k)}</label>
+                <textarea rows="${String(r.v).length > 70 ? 3 : 2}" oninput="logiEdit('${listPath}.${i}.v', this, 'str')" aria-label="${factEsc(r.k)}" class="${LOGI_IN} resize-y">${factEsc(r.v)}</textarea>
+            </div>`).join('');
+            el.innerHTML = `<div class="${LOGI_CARD} h-full">
+                <h4 class="cormorant text-lg font-bold text-gold mb-3"><i class="fas ${icon} mr-2"></i>${title}</h4>
+                <div class="space-y-3">${rows}</div>
+            </div>`;
+        }
+
+        function renderLogistique() {
+            const root = document.getElementById('logi-root');
+            if (!root || !_logi) return;
+            root.innerHTML = `<div class="space-y-6">
+                <div id="logi-card-timeline"></div>
+                <div id="logi-card-costs"></div>
+                <div id="logi-card-actions"></div>
+                <div id="logi-card-contacts"></div>
+                <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+                    <div id="logi-card-colisage"></div>
+                    <div id="logi-card-fabricant"></div>
+                    <div id="logi-card-transport"></div>
+                </div>
+            </div>`;
+            renderLogiTimeline();
+            renderLogiCosts();
+            renderLogiActions();
+            renderLogiContacts();
+            renderLogiKv('logi-card-colisage', 'Colisage', 'fa-box', 'colisage');
+            renderLogiKv('logi-card-fabricant', 'Fabricant', 'fa-industry', 'fabricant');
+            renderLogiKv('logi-card-transport', 'Transitaire et devis', 'fa-truck-moving', 'transport.kv');
+        }
+
+        async function loadLogistique() {
+            const msg = document.getElementById('logi-msg');
+            if (_logi && _logiDirty) return; // ne pas écraser des modifications en cours
+            try {
+                const res = await adminFetch('/api/admin/data?section=logistics-import');
+                const data = await res.json();
+                if (!data.success) throw new Error(data.error || 'réponse invalide');
+                _logi = data.data;
+                _logiDirty = false;
+                document.getElementById('logi-dirty')?.classList.add('hidden');
+                if (msg) msg.textContent = '';
+                renderLogistique();
+            } catch (e) {
+                if (msg) { msg.textContent = 'Erreur de chargement : ' + e.message; msg.className = 'text-xs mb-3 text-red-400/80'; }
+            }
+        }
+
+        async function saveLogistique(btn) {
+            const msg = document.getElementById('logi-msg');
+            if (!_logi) return;
+            const orig = btn.innerHTML;
+            btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1.5"></i>Enregistrement…';
+            try {
+                const res = await adminFetch('/api/admin/data', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'save-logistics-import', data: _logi })
+                });
+                const data = await res.json();
+                if (!data.success) throw new Error(data.error || 'échec inconnu');
+                _logi = data.data;
+                _logiDirty = false;
+                document.getElementById('logi-dirty')?.classList.add('hidden');
+                renderLogistique();
+                if (msg) { msg.textContent = 'Enregistré.'; msg.className = 'text-xs mb-3 text-teal-300/90'; }
+            } catch (e) {
+                if (msg) { msg.textContent = 'Erreur : ' + e.message; msg.className = 'text-xs mb-3 text-red-400/80'; }
+            } finally {
+                btn.disabled = false; btn.innerHTML = orig;
+            }
         }
 
         // ── Entreprise (infos légales + RIB) — app_settings clé company_info ──
