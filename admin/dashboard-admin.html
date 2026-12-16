@@ -2132,7 +2132,7 @@
                     </div>
                     <p class="text-light-gold/30 text-xs mt-2">Conditions du devis du 30/11 : outillage jeton payé à 100 % d'avance, 30 % à la commande, 70 % avant libération du connaissement (telex release) ; 10 à 30 jeux de composants de remplacement offerts ; test labo non inclus ; marquages (code-barres/ISBN) à la charge du client ; devis valable 6 mois ; palette +50 $ / palette, envoi fractionné +150 $.</p>
                 </div>
-                <p class="text-light-gold/30 text-xs mt-3">⚠️ À vérifier avant de signer : (1) jeton — version retenue le 14/12 : pièce unique Ø30×3 mm, fond or antique sur les deux faces, disque argent poli en face B, 0,60/0,58/0,57/0,56 $ (devis écrit du 30/11) ; calage retenu : EVA noir + velours noir, qui ne figure qu'en option au devis (la ligne principale est l'EVA bleu sans velours) : à faire passer en ligne principale avant de signer ; (2) dorure, embossage et vernis sélectif sont compris dans la ligne boîte du devis : à contrôler sur l'e-proof ; (3) le fret est une estimation (voir Colisage &amp; logistique ci-dessous pour les chiffres à transmettre à un transitaire), pas un devis transporteur confirmé.</p>
+                <p class="text-light-gold/30 text-xs mt-3">⚠️ À vérifier avant de signer : (1) jeton — version retenue le 14/12 : pièce unique Ø30×3 mm, fond or antique sur les deux faces, disque argent poli en face B, 0,60/0,58/0,57/0,56 $ (devis écrit du 30/11) ; calage retenu : EVA noir + velours noir, qui ne figure qu'en option au devis (la ligne principale est l'EVA bleu sans velours) : à faire passer en ligne principale avant de signer ; (2) dorure, embossage et vernis sélectif sont compris dans la ligne boîte du devis : à contrôler sur l'e-proof ; (3) le fret de 1 000 exemplaires vient du devis du transitaire (onglet Logistique &amp; import) ; pour 2 000 exemplaires et plus c'est une estimation (voir Colisage &amp; logistique ci-dessous pour les chiffres à transmettre à un transitaire).</p>
             </div>
 
             <!-- ── Colisage & logistique (devis du 30/11) ── -->
@@ -2150,7 +2150,7 @@
                     </div>
                 </div>
                 <div class="bg-orange-500/10 border border-orange-400/30 rounded-xl p-4 text-xs text-light-gold/70 leading-relaxed">
-                    <p class="text-orange-400/90 font-semibold mb-1"><i class="fas fa-truck mr-1"></i>Devis transporteur à demander</p>
+                    <p class="text-orange-400/90 font-semibold mb-1"><i class="fas fa-truck mr-1"></i>Transport : devis reçu pour 1 000 exemplaires (onglet Logistique &amp; import) ; à demander pour les autres quantités</p>
                     <p id="calcFreightQuoteNote">—</p>
                 </div>
             </div>
@@ -7068,6 +7068,32 @@
         // Estimation du devis du 30/11/2026 — pas un devis transporteur confirmé (voir
         // WHATZ_PACKING_1000 ci-dessus pour les chiffres à transmettre à un transitaire).
         const FREIGHT_INTL_EUR_DEFAULT = { 1000: 1400, 2000: 2700, 3000: 3800, 5000: 6300 };
+        // Pour 1 000 exemplaires, le fret n'est plus une estimation : il vient du devis du transitaire saisi
+        // dans l'onglet « Logistique & import » (enregistré dans app_settings, clé logistics_import), avec la
+        // même base de calcul des droits et de la TVA (FOB + postes cochés « valeur en douane », en général le
+        // fret maritime seul) et le même taux de droits dès qu'il est connu. Tant que ces données ne sont pas
+        // chargées (ou sans poste saisi), les estimations ci-dessus restent utilisées.
+        let _calcLogi = null;
+        async function calcLoadLogisticsLink() {
+            try {
+                const res = await adminFetch('/api/admin/data?section=logistics-import');
+                const data = await res.json();
+                if (!data.success || !data.data) return;
+                const d = data.data;
+                const lines = (d.transport && d.transport.lines) || [];
+                const sum = (arr) => arr.reduce((s, l) => s + (Number(l.amount) || 0), 0);
+                const freight = sum(lines);
+                if (!(freight > 0)) { _calcLogi = null; return; }
+                const rawDuty = d.douane ? d.douane.dutyRate : null;
+                _calcLogi = {
+                    freight,
+                    customsFreight: sum(lines.filter(l => l.customsValue)),
+                    dutyRate: (rawDuty === null || rawDuty === undefined || rawDuty === '') ? null : Number(rawDuty),
+                    estimated: lines.some(l => l.status !== 'confirme')
+                };
+                renderCostCalculator();
+            } catch (e) { /* hors ligne ou erreur : on garde les estimations */ }
+        }
         const DOUANE_RATE = 0.027;
         const TVA_RATE = 0.20;
         const CALC_QUANTITIES = [1000, 2000, 3000, 5000];
@@ -7107,16 +7133,19 @@
                 fobPc = round2(fabEurPc + extraEurPc);
             }
             const variableTotal = round2(fobPc * qty);
-            const freight = freightOverride != null && freightOverride !== '' ? parseFloat(freightOverride) : FREIGHT_INTL_EUR_DEFAULT[qty];
+            const linked = qty === 1000 ? _calcLogi : null;
+            const freight = linked ? linked.freight
+                : (freightOverride != null && freightOverride !== '' ? parseFloat(freightOverride) : FREIGHT_INTL_EUR_DEFAULT[qty]);
+            const dutyRate = (_calcLogi && _calcLogi.dutyRate != null && Number.isFinite(_calcLogi.dutyRate)) ? _calcLogi.dutyRate / 100 : DOUANE_RATE;
             const moule = round2(WHATZ_TOOLING_USD * rate);
             const fixedTotal = round2(ISBN_EUR + moule);
-            const valeurDouane = round2(variableTotal + freight);
-            const droits = round2(valeurDouane * DOUANE_RATE);
+            const valeurDouane = round2(variableTotal + (linked ? linked.customsFreight : freight));
+            const droits = round2(valeurDouane * dutyRate);
             const tva = round2((valeurDouane + droits) * TVA_RATE);
             const douaneTva = round2(droits + tva);
             const grandTotal = round2(variableTotal + fixedTotal + freight + douaneTva);
             const unitCost = round2(grandTotal / qty);
-            return { fobPc, variableTotal, freight, moule, fixedTotal, valeurDouane, droits, tva, douaneTva, grandTotal, unitCost };
+            return { fobPc, variableTotal, freight, moule, fixedTotal, valeurDouane, droits, tva, douaneTva, grandTotal, unitCost, linked: !!linked };
         }
 
         function computeWjpcTotal(qty, booklet, shipping) {
@@ -7187,6 +7216,7 @@
             initWhatzInvoiceStatus();
             renderPrepressChecklist();
             renderCostCalculator();
+            calcLoadLogisticsLink();
         }
 
         function renderCostCalculator() {
@@ -7198,7 +7228,7 @@
                 const freightId = 'calcFreight' + qty;
                 const overrideVal = document.getElementById(freightId)?.value ?? saved?.freight?.[qty] ?? '';
                 const r = computeWhatzTotal(qty, config, overrideVal);
-                const isDefault = overrideVal === '' || overrideVal == null;
+                const isDefault = (overrideVal === '' || overrideVal == null) && !(qty === 1000 && _calcLogi);
                 return { qty, r, freightId, overrideVal, isDefault };
             });
 
@@ -7206,16 +7236,18 @@
             document.getElementById('calcWhatzTbody').innerHTML = `
                 <tr><td class="py-2 pr-4 text-light-gold/50">Prix FOB Shanghai / pièce${config === 'option1' ? ' <span class="text-light-gold/25">(prix €, fixe)</span>' : ''}</td>${whatzRows.map(x => `<td class="py-2 pr-4 text-right">${fmtEur(x.r.fobPc)}</td>`).join('')}</tr>
                 <tr><td class="py-2 pr-4 text-light-gold/50">Coût variable (FOB × quantité)</td>${whatzRows.map(x => `<td class="py-2 pr-4 text-right">${fmtEur(x.r.variableTotal)}</td>`).join('')}</tr>
-                <tr><td class="py-2 pr-4 text-light-gold/50">Fret Shanghai → France <i class="fas fa-circle-info text-gold/30 text-xs" title="Coût du transport maritime/aérien pour faire venir la commande de l'usine (Shanghai) jusqu'en France — Whatz ne l'inclut pas dans son prix, contrairement à WJPC. Valeur par défaut = estimation grossière ; remplace-la par un vrai devis de transporteur/transitaire dès que tu en as un, ça se garde automatiquement."></i>${whatzRows.some(x=>x.isDefault) ? '<span class="text-orange-400/70 text-xs"> (estimation, à remplacer)</span>' : ''}</td>${whatzRows.map(x => `<td class="py-2 pr-4 text-right"><input id="${x.freightId}" type="number" step="10" value="${x.overrideVal !== '' ? x.overrideVal : FREIGHT_INTL_EUR_DEFAULT[x.qty]}" oninput="onCalcConfigChange()" class="w-24 text-right bg-[rgba(5,20,40,0.8)] border border-gold/20 rounded px-2 py-1 text-xs text-light-gold outline-none focus:border-gold/50"></td>`).join('')}</tr>
+                <tr><td class="py-2 pr-4 text-light-gold/50">Fret Shanghai → France <i class="fas fa-circle-info text-gold/30 text-xs" title="Coût du transport maritime/aérien pour faire venir la commande de l'usine (Shanghai) jusqu'en France — Whatz ne l'inclut pas dans son prix, contrairement à WJPC. Valeur par défaut = estimation grossière ; remplace-la par un vrai devis de transporteur/transitaire dès que tu en as un, ça se garde automatiquement."></i>${whatzRows.some(x=>x.isDefault) ? '<span class="text-orange-400/70 text-xs"> (estimation, à remplacer)</span>' : ''}${_calcLogi ? `<div class="text-teal-300/80 text-xs mt-1">1 000 ex. : lié au devis du transitaire (onglet Logistique &amp; import)${_calcLogi.estimated ? ', montants estimés' : ''}</div>` : ''}</td>${whatzRows.map(x => x.r.linked
+                    ? `<td class="py-2 pr-4 text-right"><input id="${x.freightId}" type="number" value="${x.r.freight}" readonly title="Modifiable dans l'onglet Logistique &amp; import" class="w-24 text-right bg-[rgba(5,20,40,0.4)] border border-teal-400/30 rounded px-2 py-1 text-xs text-teal-200 outline-none cursor-not-allowed"></td>`
+                    : `<td class="py-2 pr-4 text-right"><input id="${x.freightId}" type="number" step="10" value="${x.overrideVal !== '' ? x.overrideVal : FREIGHT_INTL_EUR_DEFAULT[x.qty]}" oninput="onCalcConfigChange()" class="w-24 text-right bg-[rgba(5,20,40,0.8)] border border-gold/20 rounded px-2 py-1 text-xs text-light-gold outline-none focus:border-gold/50"></td>`).join('')}</tr>
                 <tr><td class="py-2 pr-4 text-light-gold/50">= Valeur en douane</td>${whatzRows.map(x => `<td class="py-2 pr-4 text-right">${fmtEur(x.r.valeurDouane)}</td>`).join('')}</tr>
-                <tr><td class="py-2 pr-4 text-light-gold/50">Droits de douane (2,7%)</td>${whatzRows.map(x => `<td class="py-2 pr-4 text-right">${fmtEur(x.r.droits)}</td>`).join('')}</tr>
+                <tr><td class="py-2 pr-4 text-light-gold/50">Droits de douane (${(_calcLogi && _calcLogi.dutyRate != null && Number.isFinite(_calcLogi.dutyRate)) ? String(_calcLogi.dutyRate).replace('.', ',') + ' %' : '2,7 % supposé'})</td>${whatzRows.map(x => `<td class="py-2 pr-4 text-right">${fmtEur(x.r.droits)}</td>`).join('')}</tr>
                 <tr><td class="py-2 pr-4 text-light-gold/50">TVA import (20%, non récup.)</td>${whatzRows.map(x => `<td class="py-2 pr-4 text-right">${fmtEur(x.r.tva)}</td>`).join('')}</tr>
                 <tr><td class="py-2 pr-4 text-light-gold/50">Coûts fixes (ISBN 45€ + moule ${fmtEur(whatzRows[0].r.moule)})</td>${whatzRows.map(x => `<td class="py-2 pr-4 text-right">${fmtEur(x.r.fixedTotal)}</td>`).join('')}</tr>
                 <tr class="border-t border-gold/15"><td class="py-2 pr-4 text-gold font-semibold">TOTAL tout compris</td>${whatzRows.map(x => `<td class="py-2 pr-4 text-right text-gold font-semibold">${fmtEur(x.r.grandTotal)}</td>`).join('')}</tr>
                 <tr><td class="py-2 pr-4 text-light-gold font-semibold">Coût unitaire</td>${whatzRows.map(x => `<td class="py-2 pr-4 text-right text-light-gold font-semibold">${fmtEur(x.r.unitCost)}</td>`).join('')}</tr>
             `;
             // Ré-attacher la valeur sauvegardée après ré-écriture du DOM (les inputs sont recréés à chaque render)
-            whatzRows.forEach(x => { if (x.overrideVal !== '') document.getElementById(x.freightId).value = x.overrideVal; });
+            whatzRows.forEach(x => { if (x.overrideVal !== '' && !x.r.linked) document.getElementById(x.freightId).value = x.overrideVal; });
 
             const weightInfoEl = document.getElementById('calcWhatzWeightInfo');
             if (weightInfoEl) {
