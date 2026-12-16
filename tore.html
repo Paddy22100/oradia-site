@@ -7022,7 +7022,9 @@ function showArrowForStep(stepIndex, isMatch) {
   }
 
   function afficherRefusIntention(d, intention) {
-    window.__oradiaIntentionRefusee = intention;
+    // Question oui/non : refus définitif (on ne mémorise pas le texte, donc le renvoyer tel quel
+    // relance le contrôle). Les autres refus peuvent être maintenus en renvoyant à l'identique.
+    if (d.verdict !== 'fermee') window.__oradiaIntentionRefusee = intention;
     window.oradiaTrackEvent?.('intention_ia_refusee');
     const messages = {
       fermee: 'Cette question appelle un « oui » ou un « non ». Le Tore répond mieux à une question ouverte, qui explore une situation.',

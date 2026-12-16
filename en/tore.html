@@ -6900,7 +6900,9 @@ function showArrowForStep(stepIndex, isMatch) {
   }
 
   function afficherRefusIntention(d, intention) {
-    window.__oradiaIntentionRefusee = intention;
+    // Yes/no question: final refusal (the text is not remembered, so sending it again as is
+    // re-runs the check). Other refusals can be kept by sending the same text again.
+    if (d.verdict !== 'fermee') window.__oradiaIntentionRefusee = intention;
     window.oradiaTrackEvent?.('intention_ia_refusee');
     const messages = {
       fermee: 'This question can be answered with a "yes" or a "no". The Tore works better with an open question that explores a situation.',
