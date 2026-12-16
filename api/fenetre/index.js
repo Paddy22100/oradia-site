@@ -327,7 +327,9 @@ async function handleIntentionCheck(req, res) {
   if (!global.allowed) return res.status(200).json(passer);
 
   const r = await verifierIntention({ intention, lang: body.lang === 'en' ? 'en' : 'fr' });
-  return res.status(200).json({ success: true, ok: r.ok, verdict: r.verdict, reformulation: r.reformulation });
+  // indisponible : l'appel IA a réellement échoué (panne, lenteur, réponse illisible). Le navigateur
+  // demande alors de réessayer. Limites atteintes et interrupteur coupé passent sans cet indicateur.
+  return res.status(200).json({ success: true, ok: r.ok, verdict: r.verdict, reformulation: r.reformulation, indisponible: r.indisponible === true });
 }
 
 // ============ RESSENTI / ALIGNEMENT ============

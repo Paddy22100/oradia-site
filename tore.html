@@ -7011,11 +7011,13 @@ function showArrowForStep(stepIndex, isMatch) {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ intention, lang: 'fr' }), signal: ctrl.signal
       });
-      if (!r.ok) return { ok: true };
+      if (!r.ok) return { ok: false, verdict: 'indisponible' };
       const d = await r.json();
+      if (d && d.indisponible === true) return { ok: false, verdict: 'indisponible' };
       return d && d.ok === false ? d : { ok: true };
     } catch (e) {
-      return { ok: true };
+      // Panne, réseau coupé ou lenteur (> 7 s) : on demande de réessayer au lieu de laisser passer.
+      return { ok: false, verdict: 'indisponible' };
     } finally {
       clearTimeout(timer);
     }
@@ -7024,6 +7026,11 @@ function showArrowForStep(stepIndex, isMatch) {
   function afficherRefusIntention(d, intention) {
     // Question oui/non : refus définitif (on ne mémorise pas le texte, donc le renvoyer tel quel
     // relance le contrôle). Les autres refus peuvent être maintenus en renvoyant à l'identique.
+    if (d.verdict === 'indisponible') {
+      window.oradiaTrackEvent?.('intention_ia_indisponible');
+      showIntentionHint("Nous n'avons pas pu vérifier votre question à l'instant. Réessayez dans un instant.");
+      return;
+    }
     if (d.verdict !== 'fermee') window.__oradiaIntentionRefusee = intention;
     window.oradiaTrackEvent?.('intention_ia_refusee');
     const messages = {

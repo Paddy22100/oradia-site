@@ -59,7 +59,7 @@ test('verifierIntention : question ouverte acceptée', async () => {
   } finally { off(); }
 });
 
-test('verifierIntention : fail-open sur erreur réseau, erreur HTTP et réponse illisible', async () => {
+test('verifierIntention : panne, erreur HTTP ou réponse illisible => indisponible (le navigateur demande de réessayer) ; erreur réseau, erreur HTTP et réponse illisible', async () => {
   process.env.ANTHROPIC_API_KEY = 'test';
   for (const [rep, opts] of [[null, { throws: true }], [{}, { ok: false }], [texte('désolé, je ne peux pas')]]) {
     const off = mockFetch(rep, opts);
@@ -67,11 +67,12 @@ test('verifierIntention : fail-open sur erreur réseau, erreur HTTP et réponse 
       const r = await verifierIntention({ intention: 'Est se que je vais recevoir un cheque de combien ?', lang: 'fr' });
       assert.strictEqual(r.ok, true);
       assert.strictEqual(r.degraded, true);
+      assert.strictEqual(r.indisponible, true); // le navigateur demandera de réessayer
     } finally { off(); }
   }
 });
 
-test('verifierIntention : sans clé API ou texte trop court => passe sans appel', async () => {
+test('verifierIntention : sans clé API ou texte trop court => passe sans appel ni indicateur de panne', async () => {
   const cle = process.env.ANTHROPIC_API_KEY;
   delete process.env.ANTHROPIC_API_KEY;
   let appele = false;
@@ -82,6 +83,7 @@ test('verifierIntention : sans clé API ou texte trop court => passe sans appel'
     process.env.ANTHROPIC_API_KEY = 'test';
     assert.strictEqual((await verifierIntention({ intention: '?' })).ok, true);
     assert.strictEqual(appele, false);
+    assert.notStrictEqual((await verifierIntention({ intention: '?' })).indisponible, true);
   } finally {
     global.fetch = orig;
     if (cle) process.env.ANTHROPIC_API_KEY = cle; else delete process.env.ANTHROPIC_API_KEY;
