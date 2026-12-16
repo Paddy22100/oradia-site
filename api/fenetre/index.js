@@ -305,7 +305,7 @@ async function handleResonance(req, res) {
 // POST /api/fenetre/intention-check { intention, lang } -> { success, ok, verdict, reformulation }
 // Un petit appel IA juge si l'intention est une vraie question ouverte (voir lib/intention-check.js).
 // Fail-open partout : limite atteinte, interrupteur coupé ou panne => ok:true, jamais de blocage.
-// Interrupteur : INTENTION_CHECK_ENABLED=0. Plafond global : INTENTION_CHECK_DAILY_CAP (défaut 3000).
+// Interrupteur : INTENTION_CHECK_ENABLED=0. Plafond global : INTENTION_CHECK_DAILY_CAP (défaut 500).
 async function handleIntentionCheck(req, res) {
   const passer = { success: true, ok: true, verdict: 'ok', reformulation: null };
   let body;
@@ -321,9 +321,9 @@ async function handleIntentionCheck(req, res) {
   if (intention.length < 3) return res.status(200).json(passer);
   if (process.env.INTENTION_CHECK_ENABLED === '0') return res.status(200).json(passer);
 
-  const parIp = await hitRateLimit(supabase, { bucket: 'intention-ip', key: getClientIP(req), windowSeconds: 86400, max: 60 });
+  const parIp = await hitRateLimit(supabase, { bucket: 'intention-ip', key: getClientIP(req), windowSeconds: 86400, max: 15 });
   if (!parIp.allowed) return res.status(200).json(passer);
-  const global = await hitRateLimit(supabase, { bucket: 'intention-global', key: 'all', windowSeconds: 86400, max: parseInt(process.env.INTENTION_CHECK_DAILY_CAP || '3000', 10) });
+  const global = await hitRateLimit(supabase, { bucket: 'intention-global', key: 'all', windowSeconds: 86400, max: parseInt(process.env.INTENTION_CHECK_DAILY_CAP || '500', 10) });
   if (!global.allowed) return res.status(200).json(passer);
 
   const r = await verifierIntention({ intention, lang: body.lang === 'en' ? 'en' : 'fr' });
