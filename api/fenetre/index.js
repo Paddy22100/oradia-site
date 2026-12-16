@@ -8,6 +8,9 @@ import { createClient } from '@supabase/supabase-js';
 import jwt from 'jsonwebtoken';
 import { classerRetour } from '../../lib/retours-classification.js';
 import { normaliserTags, jaccard, ESPOIRS } from '../../lib/ressenti-stats.js';
+import { genererTemoin } from '../../lib/temoin.js';
+import { getClientIP, hitRateLimit } from '../../lib/rate-limit.js';
+import { waitUntil } from '@vercel/functions';
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -325,6 +328,9 @@ async function handleRessenti(req, res) {
   if (['A', 'B', 'C'].includes(body.lectureChoisie)) patch.lecture_choisie = body.lectureChoisie;
   if (body.altShown === true) patch.alt_readings_shown = true;
   if (ESPOIRS.includes(body.espoir)) patch.espoir = body.espoir;
+  // « Aucun mot ne convient » : choix délibéré, compté à part (mesure la couverture du vocabulaire).
+  if (body.ressentiAucun === true) { patch.ressenti_aucun = true; patch.ressenti_tags = []; }
+  else if (patch.ressenti_tags && patch.ressenti_tags.length) patch.ressenti_aucun = false;
   if (typeof body.sessionId === 'string' && body.sessionId.trim()) patch.session_id = body.sessionId.trim().slice(0, 100);
   patch.qrng_source = QUANTUM_SOURCES.includes(body.qrngSource) ? body.qrngSource : 'fallback';
   patch.lang = body.lang === 'en' ? 'en' : 'fr';
@@ -332,7 +338,7 @@ async function handleRessenti(req, res) {
   // L'alignement objectif est calculé ici, jamais fourni par le navigateur.
   const { data: existant } = await supabase
     .from('ressenti_alignement')
-    .select('ressenti_tags, analyse_tags')
+    .select('ressenti_tags, analyse_tags, temoin_at')
     .eq('draw_id', drawId)
     .maybeSingle();
   const fusion = { ...(existant || {}), ...patch };
@@ -349,7 +355,49 @@ async function handleRessenti(req, res) {
     console.error('[fenetre/ressenti] Supabase error:', error.message);
     return res.status(200).json({ success: false, message: 'Non enregistré' });
   }
+
+  // Analyse témoin : générée en arrière-plan, la personne n'attend rien et ne la voit jamais.
+  if (body.temoin === true && process.env.TEMOIN_ENABLED !== '0') {
+    try { waitUntil(declencherTemoin(req, drawId, body, fusion, existant)); }
+    catch (e) { console.warn('[fenetre/ressenti] témoin non lancé:', e.message); }
+  }
   return res.status(200).json({ success: true });
+}
+
+// Génère l'analyse témoin (voir lib/temoin.js) avec des garde-fous de coût : une seule fois par tirage,
+// seulement après une lecture déposée, seulement pour un tirage quantique, plafonds par IP et par jour,
+// interrupteur TEMOIN_ENABLED=0. Un échec laisse temoin_at renseigné sans tonalités : la ligne est
+// simplement ignorée par les statistiques, sans nouvelle tentative.
+async function declencherTemoin(req, drawId, body, fusion, existant) {
+  try {
+    if (!QUANTUM_SOURCES.includes(fusion.qrng_source)) return;
+    if (!(fusion.ressenti_tags || []).length) return;
+    if (existant && existant.temoin_at) return;
+    const intention = String(body.intention || '').trim().slice(0, 2000);
+    if (intention.length < 3) return;
+
+    const parIp = await hitRateLimit(supabase, { bucket: 'temoin-ip', key: getClientIP(req), windowSeconds: 86400, max: 12 });
+    if (!parIp.allowed) return;
+    const global = await hitRateLimit(supabase, { bucket: 'temoin-global', key: 'all', windowSeconds: 86400, max: parseInt(process.env.TEMOIN_DAILY_CAP || '200', 10) });
+    if (!global.allowed) { console.warn('[fenetre/ressenti] plafond journalier des analyses témoins atteint'); return; }
+
+    const { data: pris } = await supabase
+      .from('ressenti_alignement')
+      .update({ temoin_at: new Date().toISOString() })
+      .eq('draw_id', drawId)
+      .is('temoin_at', null)
+      .select('draw_id');
+    if (!pris || !pris.length) return; // une autre requête s'en charge déjà
+
+    const gender = ['homme', 'femme'].includes(body.gender) ? body.gender : 'neutre';
+    const t = await genererTemoin({ intention, gender, lang: body.lang === 'en' ? 'en' : 'fr' });
+    await supabase
+      .from('ressenti_alignement')
+      .update({ temoin_tags: normaliserTags(t.tags, 3), temoin_cards: t.cartes, updated_at: new Date().toISOString() })
+      .eq('draw_id', drawId);
+  } catch (e) {
+    console.warn('[fenetre/ressenti] témoin non généré:', e.message);
+  }
 }
 
 // ============ EMAIL TEMPLATES ============

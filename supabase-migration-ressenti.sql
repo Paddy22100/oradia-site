@@ -60,5 +60,18 @@ ALTER TABLE ressenti_alignement ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ressenti_alignement
   ADD COLUMN IF NOT EXISTS espoir text CHECK (espoir IN ('rassurant','stimulant','bousculant','aucun'));
 
+-- Ajout (décembre 2026) : « aucun mot ne convient » et analyse témoin.
+-- Analyse témoin : pour la même intention, une seconde analyse est générée en coulisses avec d'autres cartes
+-- (tirage serveur, mêmes règles du jeu), JAMAIS montrée à la personne. Seules ses tonalités sont gardées,
+-- pour mesurer ce qu'apportent les vraies cartes par rapport à la seule intention.
+ALTER TABLE ressenti_alignement
+  ADD COLUMN IF NOT EXISTS ressenti_aucun boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS temoin_tags text[] NOT NULL DEFAULT '{}'
+    CHECK (cardinality(temoin_tags) <= 3
+       AND temoin_tags <@ ARRAY['elan','doute','apaisement','tension','curiosite','lourdeur',
+                                'joie','peur','clarte','attente','tristesse','colere']::text[]),
+  ADD COLUMN IF NOT EXISTS temoin_cards jsonb,
+  ADD COLUMN IF NOT EXISTS temoin_at timestamptz;
+
 -- Contrôle rapide après exécution (doit renvoyer 0 ligne, la table est vide) :
 -- SELECT count(*) FROM ressenti_alignement;

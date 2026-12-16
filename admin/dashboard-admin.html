@@ -15506,6 +15506,13 @@
                     ligne('Tous ressentis', d.alignementTous),
                     ligne('Avant lecture seulement (cas propre)', d.alignementAvantLecture),
                     '</ul>',
+                    (() => {
+                        const t = d.temoin || { n: 0 };
+                        const gen = `${nb(d.temoinsGeneres)} témoin(s) généré(s), ${nb(t.n)} paire(s) exploitable(s) ; ${nb(d.aucunNeConvient)} personne(s) ont répondu « aucun ne convient ».`;
+                        if (!t.n || t.n < 2 || t.p === null || t.p === undefined) return `<p><strong>Contrôle avec analyse témoin</strong> (même intention, autres cartes, jamais montrée) : pas encore assez de données. ${gen}</p>`;
+                        const verdict = t.n < 30 ? 'échantillon trop petit pour conclure' : (t.p < 0.05 ? 'les vraies cartes collent mieux que le témoin, au-delà du hasard' : 'pas distinguable du témoin');
+                        return `<p><strong>Contrôle avec analyse témoin</strong> (même intention, autres cartes, jamais montrée) : accord avec les vraies cartes ${pct(t.reel)}, avec le témoin ${pct(t.temoin)}, écart ${pct(t.ecart)}, p = ${t.p.toFixed(3)} (n = ${t.n}) <em>${verdict}</em>. ${gen}</p>`;
+                    })(),
                     `<p>Jugement déclaré : « Ça colle » ${dc.oui}, « En partie » ${dc.en_partie}, « Autre chose » ${dc.non}. Alignement mesuré moyen : ${pct(d.jaccardMoyenParDeclare && d.jaccardMoyenParDeclare.oui)} / ${pct(d.jaccardMoyenParDeclare && d.jaccardMoyenParDeclare.en_partie)} / ${pct(d.jaccardMoyenParDeclare && d.jaccardMoyenParDeclare.non)}.</p>`,
                     `<p><strong>Zone de confort.</strong> Tonalité de la lecture de la personne comparée à celle de l'analyse (sur ${nb(d.avecDeuxCotes)} paires) : plus lumineuse ${nb(d.ecartTonalite && d.ecartTonalite.plusLumineuse)}, plus sombre ${nb(d.ecartTonalite && d.ecartTonalite.plusSombre)}, proche ${nb(d.ecartTonalite && d.ecartTonalite.proche)}.</p>`,
                     `<p>Selon ce qu'elles espéraient entendre (plus lumineuse / plus sombre / proche) : ${['rassurant', 'stimulant', 'bousculant', 'aucun'].map(k => { const e = (d.ecartParEspoir || {})[k] || { n: 0, plusLumineuse: 0, plusSombre: 0, proche: 0 }; return `${k} (n = ${e.n}) ${e.plusLumineuse} / ${e.plusSombre} / ${e.proche}`; }).join(' ; ')}. Une lecture plus lumineuse chez celles qui espéraient être rassurées évoque une lecture qui arrange.</p>`,

@@ -138,3 +138,81 @@ test('versions anglaises : titres « Tones » et « Other possible readings », 
   assert.equal(l[0].cle, 'B');
   assert.match(l[1].texte, /waiting\.$/);
 });
+
+test('testTemoin : si les vraies cartes collent mieux que le témoin, l\'écart est net', () => {
+  const rng = mulberry32(11);
+  const triplets = [];
+  for (let i = 0; i < 60; i++) {
+    const t = [TONALITES[i % 12], TONALITES[(i * 5 + 1) % 12]];
+    triplets.push({ user: t, reel: t, temoin: [TONALITES[(i + 6) % 12]] });
+  }
+  const r = require('../lib/ressenti-stats.js').testTemoin(triplets, { n: 500, rng });
+  assert.ok(r.ecart > 0.5);
+  assert.ok(r.p < 0.01);
+});
+
+test('testTemoin : si réel et témoin sont interchangeables, pas d\'écart au-delà du hasard', () => {
+  const rng = mulberry32(5);
+  const tirer = () => normaliserTags(TONALITES.slice().sort(() => rng() - 0.5).slice(0, 2));
+  const triplets = Array.from({ length: 80 }, () => ({ user: tirer(), reel: tirer(), temoin: tirer() }));
+  const r = require('../lib/ressenti-stats.js').testTemoin(triplets, { n: 500, rng });
+  assert.ok(r.p > 0.05, 'p = ' + r.p);
+});
+
+test('testTemoin : un témoin qui colle autant que le réel donne p = 1 (aucune différence)', () => {
+  const triplets = Array.from({ length: 10 }, () => ({ user: ['joie'], reel: ['joie'], temoin: ['joie'] }));
+  const r = require('../lib/ressenti-stats.js').testTemoin(triplets, { n: 50, rng: mulberry32(1) });
+  assert.equal(r.ecart, 0);
+  assert.equal(r.p, 1);
+});
+
+test('computeRessentiStats : le témoin ne compte que si ses cartes viennent d\'une source quantique', () => {
+  const base = { qrng_source: 'anu', ressenti_tags: ['joie'], analyse_tags: ['joie'], temoin_tags: ['peur'] };
+  const rows = [
+    { ...base, temoin_cards: { source: 'anu', cards: [] } },
+    { ...base, temoin_cards: { source: 'anu', cards: [] } },
+    { ...base, temoin_cards: { source: 'fallback', cards: [] } },
+    { ...base, ressenti_aucun: true, ressenti_tags: [], temoin_tags: [] }
+  ];
+  const s = computeRessentiStats(rows, [], [], ['anu', 'outshift'], { permutations: 20, rng: mulberry32(2) });
+  assert.equal(s.temoin.n, 2);
+  assert.equal(s.temoin.reel, 1);
+  assert.equal(s.temoin.temoin, 0);
+  assert.equal(s.aucunNeConvient, 1);
+  assert.equal(s.temoinsGeneres, 3);
+});
+
+test('genererTemoin : tire d\'autres cartes, appelle le modèle avec le même prompt, ne garde que tonalités et cartes', async () => {
+  const deckPath = require.resolve('../lib/tore-deck.js');
+  const trackPath = require.resolve('../lib/api-usage-tracker.js');
+  const vraiDeck = require('../lib/tore-deck.js');
+  const cartes = [
+    { family: 'emotions', name: 'Calme', polarity: 'yin' },
+    { family: 'besoins', name: 'Repos', polarity: 'yang', bridgeCard: { family: 'actions', name: 'Agir' } }
+  ];
+  require.cache[deckPath] = { id: deckPath, filename: deckPath, loaded: true, exports: { ...vraiDeck, drawSevenCards: async () => ({ cards: cartes, qrngSource: 'anu' }) } };
+  require.cache[trackPath] = { id: trackPath, filename: trackPath, loaded: true, exports: { logApiUsage: async () => {} } };
+  const vraiFetch = global.fetch;
+  let appel = null;
+  global.fetch = async (url, opts) => {
+    appel = { url, body: JSON.parse(opts.body) };
+    return { ok: true, json: async () => ({ content: [{ text: '## Synthèse\nTexte.\n\n## Tonalités\njoie, elan' }], usage: { input_tokens: 10, output_tokens: 20 } }) };
+  };
+  try {
+    delete require.cache[require.resolve('../lib/tore-analysis-prompt.js')];
+    delete require.cache[require.resolve('../lib/temoin.js')];
+    const { genererTemoin } = require('../lib/temoin.js');
+    const r = await genererTemoin({ intention: 'Dois-je partir ?', gender: 'neutre', lang: 'fr' });
+    assert.deepEqual(r.tags, ['joie', 'elan']);
+    assert.equal(r.cartes.source, 'anu');
+    assert.deepEqual(r.cartes.cards[1], { family: 'besoins', name: 'Repos', bridge: 'Agir' });
+    assert.match(appel.url, /anthropic/);
+    assert.equal(appel.body.max_tokens, 1500);
+    assert.match(appel.body.messages[0].content, /Dois-je partir \?/);
+    assert.match(appel.body.messages[0].content, /## Tonalités/);
+  } finally {
+    global.fetch = vraiFetch;
+    delete require.cache[deckPath];
+    delete require.cache[trackPath];
+  }
+});

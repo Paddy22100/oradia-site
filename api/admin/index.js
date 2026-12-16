@@ -4749,7 +4749,7 @@ async function handleData(req, res) {
       const { computeRessentiStats } = require('../../lib/ressenti-stats.js');
       const { data: ressRows, error: ressErr } = await supabase
         .from('ressenti_alignement')
-        .select('session_id, qrng_source, ressenti_tags, ressenti_avant_lecture, analyse_tags, alignement_declare, lecture_choisie, alt_readings_shown, espoir')
+        .select('session_id, qrng_source, ressenti_tags, ressenti_avant_lecture, analyse_tags, alignement_declare, lecture_choisie, alt_readings_shown, espoir, ressenti_aucun, temoin_tags, temoin_cards')
         .limit(20000);
       if (ressErr) {
         // Table absente (migration non exécutée) : jeu vide plutôt qu'une 500.
@@ -9750,7 +9750,7 @@ Réponds en français, sans tiret long, format markdown compact.`
         const { computeRessentiStats } = require('../../lib/ressenti-stats.js');
         const { data: rRows, error: rErr } = await sbSync
           .from('ressenti_alignement')
-          .select('qrng_source, ressenti_tags, analyse_tags, alignement_declare, lecture_choisie, espoir')
+          .select('qrng_source, ressenti_tags, analyse_tags, alignement_declare, lecture_choisie, espoir, ressenti_aucun, temoin_tags, temoin_cards')
           .limit(5000);
         if (!rErr && Array.isArray(rRows)) {
           const st = computeRessentiStats(rRows, [], [], QUANTUM_SOURCES, { permutations: 300 });
@@ -9761,7 +9761,11 @@ Réponds en français, sans tiret long, format markdown compact.`
             alignement: al.n >= 30 ? { n: al.n, reel: al.reel, hasard: al.hasard, p: al.p } : { n: al.n, reel: null, hasard: null, p: null },
             declare: st.declare,
             ecartTonalite: st.ecartTonalite,
-            lecture: st.lecture
+            lecture: st.lecture,
+            // Contrôle le plus net : vraies cartes contre cartes témoins, même intention (verdict dès 30 paires).
+            temoin: (st.temoin && st.temoin.n >= 30)
+              ? { n: st.temoin.n, reel: st.temoin.reel, temoin: st.temoin.temoin, ecart: st.temoin.ecart, p: st.temoin.p }
+              : { n: st.temoin ? st.temoin.n : 0, reel: null, temoin: null, ecart: null, p: null }
           };
         }
       } catch (_) {}

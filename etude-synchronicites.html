@@ -117,6 +117,8 @@
           </div>
         </div>
         <p class="text-light-gold/60 text-sm mt-4" id="ressenti-confort"></p>
+        <p class="text-light-gold/50 text-sm mt-4">Contrôle supplémentaire : pour chaque participant, une seconde analyse est écrite en coulisses pour la même question avec d'autres cartes tirées au hasard, sans jamais être montrée à personne. Si le ressenti colle mieux à l'analyse des vraies cartes qu'à celle de ces cartes témoins, l'écart ne s'explique pas par la seule question posée.</p>
+        <p class="text-light-gold/60 text-sm mt-2" id="ressenti-temoin"></p>
       </div>
 
       <!-- Distribution des scores -->
@@ -208,6 +210,10 @@
             document.getElementById('stat-ressenti-accord').textContent = '—';
             document.getElementById('stat-ressenti-accord-sub').textContent = 'pas encore assez de lectures';
           }
+          const rsT = rs.temoin || {};
+          document.getElementById('ressenti-temoin').textContent = rsT.reel != null
+            ? `Accord avec l'analyse des vraies cartes : ${Math.round(rsT.reel * 100)}%, avec l'analyse témoin : ${Math.round(rsT.temoin * 100)}% (${rsT.n} lectures comparées).`
+            : (rsT.n ? `Contrôle en cours : ${rsT.n} lecture(s) comparée(s), pas encore assez pour conclure.` : '');
           const rsE = rs.ecartTonalite || {};
           const rsEtot = (rsE.plusLumineuse || 0) + (rsE.plusSombre || 0) + (rsE.proche || 0);
           document.getElementById('ressenti-confort').textContent = rsEtot >= 30
