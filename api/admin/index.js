@@ -5257,7 +5257,7 @@ const PRODUIT_FACTS = [
   `Le coffret physique contient : 64 cartes, un livret A5 de 200 pages avec un conte initiatique, une pièce de tirage, une boîte rigide.`,
   `Chaque tirage traverse 6 niveaux de lecture : émotion, besoin, transmutation, archétype, révélation, action.`,
   `L'oracle tourne aussi en ligne sur oradia.fr : 2 tirages gratuits, puis accès complet à 8€/mois (espace personnel + historique des tirages).`,
-  `Offres de lancement précommande : STANDARD à 39,90€ (coffret complet), ÉDITION SIGNATURE à 43,90€ — 100 exemplaires (coffret + dédicace personnalisée), GUIDANCE OFFERTE à 49,90€ (coffret + dédicace + séance de guidance en visio de 30 min).`
+  `Offres de lancement précommande : STANDARD à 38€ (coffret complet), ÉDITION SIGNATURE à 42€ — 100 exemplaires (coffret + dédicace personnalisée), GUIDANCE OFFERTE à 48€ (coffret + dédicace + séance de guidance en visio de 30 min).`
 ].join('\n');
 
 function buildGeneratePrompt(body) {
@@ -9374,6 +9374,41 @@ Réponds en français, sans tiret long, format markdown compact.`
           // Le nouveau plafond peut déjà être proche : alerte immédiate le cas échéant.
           await trialLib.checkOracleTrialAlert(sbTrial);
           return res.status(200).json({ success: true, ...saved });
+        } catch (e) { return res.status(400).json({ error: e.message }); }
+      }
+      return res.status(405).json({ error: 'Method not allowed' });
+    }
+
+    // Coût de revient par coffret de l'oracle physique (Dashboard > Devis & Coûts > Coût
+    // de revient) : hypothèses éditables (GET) et mise à jour (POST), voir lib/oracle-cost.js.
+    if (path === '/cost-assumptions' || path === '/cost-assumptions/') {
+      verifyAdminAuth(req);
+      const sbCost = createClient(
+        process.env.SUPABASE_URL || 'https://nxzetkdozynyutlbhxdx.supabase.co',
+        process.env.SUPABASE_SERVICE_ROLE_KEY
+      );
+      const costLib = require('../../lib/oracle-cost.js');
+      if (req.method === 'GET') {
+        try {
+          const assumptions = await costLib.getCostAssumptions(sbCost);
+          const shopConfig = require('../../lib/shop-config.js');
+          return res.status(200).json({
+            success: true,
+            assumptions,
+            grid: costLib.computeCostGrid(assumptions),
+            offers: shopConfig.getPublicCatalog().offers
+          });
+        } catch (e) { return res.status(500).json({ error: e.message }); }
+      }
+      if (req.method === 'POST') {
+        const body = await parseBody(req);
+        try {
+          const assumptions = await costLib.setCostAssumptions(sbCost, body);
+          return res.status(200).json({
+            success: true,
+            assumptions,
+            grid: costLib.computeCostGrid(assumptions)
+          });
         } catch (e) { return res.status(400).json({ error: e.message }); }
       }
       return res.status(405).json({ error: 'Method not allowed' });

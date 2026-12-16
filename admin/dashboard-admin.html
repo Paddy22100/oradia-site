@@ -1975,6 +1975,10 @@
                 class="quotes-subtab-btn px-5 py-2.5 text-sm font-semibold rounded-t-lg border-b-2 border-transparent text-gold/50 hover:text-gold/80 transition">
                 <i class="fas fa-file-invoice-dollar mr-1.5"></i>Devis &amp; comparateur
             </button>
+            <button onclick="showQuotesSubTab('coutrevient')" id="quotes-subtab-btn-coutrevient"
+                class="quotes-subtab-btn px-5 py-2.5 text-sm font-semibold rounded-t-lg border-b-2 border-transparent text-gold/50 hover:text-gold/80 transition">
+                <i class="fas fa-ship mr-1.5"></i>Coût de revient
+            </button>
         </div>
 
         <!-- ══ SOUS-ONGLET : PLAN DE FABRICATION ══ -->
@@ -2126,7 +2130,7 @@
                             <option value="refuse">Non accepté</option>
                         </select>
                     </div>
-                    <p class="text-light-gold/30 text-xs mt-2">Conditions du devis du 30/11 : outillage jeton payé à 100 % d'avance, 30 % à la commande, 70 % avant libération du connaissement (telex release) ; 10 à 30 jeux de composants de remplacement offerts ; test labo non inclus ; marquages (code-barres/ISBN) à la charge du client ; devis valable 6 mois ; palette +50 $ / palette, envoi fractionné +150 $.</p>
+                    <p class="text-light-gold/30 text-xs mt-2">Conditions du devis du 30/11 : outillage jeton payé à 100 % d'avance, 30 % à la commande, 70 % avant libération du connaissement (telex release) ; 10 à 30 jeux de composants de remplacement offerts ; test labo non inclus ; marquages (code-barres GS1) à la charge du client — l'AFNIL a confirmé que l'oracle (jeu de cartes) relève du GTIN GS1, pas de l'ISBN ; devis valable 6 mois ; palette +50 $ / palette, envoi fractionné +150 $.</p>
                 </div>
                 <p class="text-light-gold/30 text-xs mt-3">⚠️ À vérifier avant de signer : (1) jeton — version retenue le 14/12 : pièce unique Ø30×3 mm, fond or antique sur les deux faces, disque argent poli en face B, 0,60/0,58/0,57/0,56 $ (devis écrit du 30/11) ; calage retenu : EVA noir + velours noir, qui ne figure qu'en option au devis (la ligne principale est l'EVA bleu sans velours) : à faire passer en ligne principale avant de signer ; (2) dorure, embossage et vernis sélectif sont compris dans la ligne boîte du devis : à contrôler sur l'e-proof ; (3) le fret est une estimation (voir Colisage &amp; logistique ci-dessous pour les chiffres à transmettre à un transitaire), pas un devis transporteur confirmé.</p>
             </div>
@@ -2145,9 +2149,27 @@
                         <div class="text-light-gold/80" id="calcPacking1000">—</div>
                     </div>
                 </div>
-                <div class="bg-orange-500/10 border border-orange-400/30 rounded-xl p-4 text-xs text-light-gold/70 leading-relaxed">
-                    <p class="text-orange-400/90 font-semibold mb-1"><i class="fas fa-truck mr-1"></i>Devis transporteur à demander</p>
+                <div class="bg-green-500/10 border border-green-400/30 rounded-xl p-4 text-xs text-light-gold/70 leading-relaxed mb-4">
+                    <p class="text-green-400/90 font-semibold mb-1"><i class="fas fa-truck mr-1"></i>Devis transitaire reçu (Gaël, CLL) — réponse du 16/12/2026</p>
                     <p id="calcFreightQuoteNote">—</p>
+                    <table class="w-full mt-3 text-light-gold/70">
+                        <tbody>
+                            <tr><td class="py-0.5">Fret maritime (net/net)</td><td class="py-0.5 text-right">378,00 €</td></tr>
+                            <tr><td class="py-0.5">Frais au Havre (net/net)</td><td class="py-0.5 text-right">221,00 €</td></tr>
+                            <tr><td class="py-0.5">Handling (HT)</td><td class="py-0.5 text-right">90,00 €</td></tr>
+                            <tr><td class="py-0.5">Dédouanement (HT)</td><td class="py-0.5 text-right">150,00 €</td></tr>
+                            <tr><td class="py-0.5">Taxe TID (HT)</td><td class="py-0.5 text-right">25,00 €</td></tr>
+                            <tr><td class="py-0.5">Livraison avec hayon (HT)</td><td class="py-0.5 text-right">365,00 €</td></tr>
+                            <tr><td class="py-0.5">TVA 20 % (sur handling + dédouanement + TID + livraison)</td><td class="py-0.5 text-right">126,00 €</td></tr>
+                            <tr><td class="py-0.5">Crédit d'enlèvement (CLL avance les droits et la TVA à l'import, puis refacture)</td><td class="py-0.5 text-right">20,00 €</td></tr>
+                            <tr class="border-t border-green-400/20"><td class="py-1 font-semibold text-light-gold">Total transport TTC estimé</td><td class="py-1 text-right font-semibold text-light-gold">1 375,00 €</td></tr>
+                            <tr><td class="py-0.5 text-light-gold/40" colspan="2">≈ 1,38 €/coffret pour 1 000 ex. — devis maritime valable jusqu'au 31/12/2026, actualisé à l'expédition (statut « estimé »).</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="bg-[rgba(5,20,40,0.5)] border border-gold/15 rounded-xl p-4">
+                    <p class="text-gold/70 text-xs font-semibold uppercase tracking-wider mb-2">Points clarifiés avec Gaël (CLL) — 16/12/2026</p>
+                    <div id="freightChecklist" class="space-y-2"></div>
                 </div>
             </div>
 
@@ -2370,6 +2392,165 @@
             </div>
         </section>
         </div><!-- /quotes-subtab-devis -->
+
+        <!-- ══ SOUS-ONGLET : COÛT DE REVIENT ══ -->
+        <div id="quotes-subtab-coutrevient" class="hidden">
+        <section class="mb-10">
+            <div class="mb-6">
+                <h3 class="cormorant text-2xl font-bold text-gold">Coût de revient par coffret</h3>
+                <p class="text-light-gold/50 text-sm mt-1">FOB Shanghai + fret + douane (code 9504 40 00, cartes à jouer : droits 2,7 %, TVA à l'import 20 % non récupérable) + GS1 France. Lecture seule — les hypothèses se modifient dans « Modifier les hypothèses » ci-dessous.</p>
+            </div>
+
+            <div id="costRevientLoading" class="text-gold/40 text-sm py-6 text-center">Chargement…</div>
+
+            <div id="costRevientContent" class="hidden">
+                <!-- Sélecteurs -->
+                <div class="flex flex-wrap gap-4 mb-6 items-end">
+                    <div>
+                        <label class="text-light-gold/60 text-xs block mb-1">Configuration</label>
+                        <select id="costConfig" onchange="renderCostBreakdown()" class="bg-[rgba(5,20,40,0.8)] border border-gold/30 rounded-lg px-3 py-2 text-sm text-light-gold outline-none focus:border-gold/50">
+                            <option value="A">A</option>
+                            <option value="B">B</option>
+                            <option value="C">C (retenue — B + embossage + vernis, prix définitif en attente de Whatz)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-light-gold/60 text-xs block mb-1">Quantité</label>
+                        <select id="costQuantity" onchange="renderCostBreakdown()" class="bg-[rgba(5,20,40,0.8)] border border-gold/30 rounded-lg px-3 py-2 text-sm text-light-gold outline-none focus:border-gold/50">
+                            <option value="1000">1 000</option>
+                            <option value="2000">2 000</option>
+                            <option value="3000">3 000</option>
+                            <option value="5000">5 000</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-light-gold/60 text-xs block mb-1">Fret porte à porte</label>
+                        <select id="costFreight" onchange="renderCostBreakdown()" class="bg-[rgba(5,20,40,0.8)] border border-gold/30 rounded-lg px-3 py-2 text-sm text-light-gold outline-none focus:border-gold/50">
+                            <option value="bas">Scénario bas</option>
+                            <option value="median" selected>Scénario médian</option>
+                            <option value="haut">Scénario haut</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="costFreightMissing" class="hidden bg-orange-500/10 border border-orange-500/30 rounded-xl p-4 mb-6 text-orange-300 text-sm">
+                    <i class="fas fa-triangle-exclamation mr-2"></i><span id="costFreightMissingText">[À COMPLÉTER] Devis de fret en attente pour cette quantité — aucune valeur n'est extrapolée.</span>
+                </div>
+
+                <!-- Détail du calcul -->
+                <div id="costBreakdownCard" class="bg-[rgba(5,20,40,0.6)] rounded-2xl border border-gold/30 p-5 mb-6">
+                    <table class="w-full text-sm">
+                        <tbody class="text-light-gold/80">
+                            <tr><td class="py-2 pr-4 text-light-gold/50">FOB Shanghai</td><td class="py-2 text-right" id="costRowFob">—</td></tr>
+                            <tr><td class="py-2 pr-4 text-light-gold/50">Fret (porte à porte, /coffret)</td><td class="py-2 text-right" id="costRowFreight">—</td></tr>
+                            <tr class="border-t border-gold/10"><td class="py-2 pr-4 text-light-gold/70 font-semibold">Base (FOB + fret)</td><td class="py-2 text-right font-semibold" id="costRowBase">—</td></tr>
+                            <tr><td class="py-2 pr-4 text-light-gold/50">Droits de douane (2,7 %)</td><td class="py-2 text-right" id="costRowDuty">—</td></tr>
+                            <tr><td class="py-2 pr-4 text-light-gold/50">TVA à l'import (20 %, non récupérable)</td><td class="py-2 text-right" id="costRowVat">—</td></tr>
+                            <tr><td class="py-2 pr-4 text-light-gold/50">Coûts fixes /coffret (outillage + GS1 an 1)</td><td class="py-2 text-right" id="costRowFixed">—</td></tr>
+                            <tr class="border-t border-gold/20"><td class="py-3 pr-4 text-gold font-bold">Coût de revient livré /coffret</td><td class="py-3 text-right text-gold font-bold text-lg" id="costRowTotal">—</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Marge par offre -->
+                <div class="bg-[rgba(5,20,40,0.6)] rounded-2xl border border-gold/30 p-5 mb-6 overflow-x-auto">
+                    <h4 class="text-gold/80 text-sm font-semibold mb-3">Marge par formule (prix de précommande)</h4>
+                    <table class="w-full text-sm min-w-[560px]">
+                        <thead><tr class="text-light-gold/50 text-xs uppercase tracking-wider">
+                            <th class="text-left py-2 pr-4">Formule</th>
+                            <th class="text-right py-2 pr-4">Prix vente</th>
+                            <th class="text-right py-2 pr-4">Coût livré</th>
+                            <th class="text-right py-2 pr-4">Frais Stripe<sup>*</sup></th>
+                            <th class="text-right py-2 pr-4">Emballage/exp.<sup>*</sup></th>
+                            <th class="text-right py-2">Marge</th>
+                        </tr></thead>
+                        <tbody class="text-light-gold/80" id="costMarginTbody"></tbody>
+                    </table>
+                    <p class="text-light-gold/30 text-xs mt-3">* Estimations non confirmées (voir badges dans « Modifier les hypothèses ») — ajuster dès que connues.</p>
+                </div>
+
+                <!-- Prototype (coût de lancement, non réparti) -->
+                <div class="bg-[rgba(5,20,40,0.4)] rounded-2xl border border-gold/15 p-5 mb-6">
+                    <h4 class="text-gold/70 text-sm font-semibold mb-2">Prototype Whatz (coût de lancement, non réparti par coffret)</h4>
+                    <p class="text-light-gold/60 text-sm" id="costPrototypeText">—</p>
+                </div>
+
+                <!-- Hypothèses éditables -->
+                <details class="bg-[rgba(5,20,40,0.4)] rounded-2xl border border-gold/15 p-5">
+                    <summary class="cursor-pointer text-gold/80 text-sm font-semibold">Modifier les hypothèses</summary>
+                    <div class="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                            <label class="text-light-gold/60 text-xs block mb-1">Taux de change (1 $ =)</label>
+                            <input id="costExchangeRate" type="number" step="0.0001" min="0" class="w-full bg-[rgba(5,20,40,0.8)] border border-gold/30 rounded-lg px-3 py-2 text-sm text-light-gold outline-none focus:border-gold/50">
+                            <div class="text-light-gold/30 text-xs mt-1">Pour référence — le tableau FOB ci-dessous est déjà en €</div>
+                        </div>
+                        <div>
+                            <label class="text-light-gold/60 text-xs block mb-1">Outillage jeton (une fois, €)</label>
+                            <input id="costTooling" type="number" step="0.01" min="0" class="w-full bg-[rgba(5,20,40,0.8)] border border-gold/30 rounded-lg px-3 py-2 text-sm text-light-gold outline-none focus:border-gold/50">
+                        </div>
+                        <div>
+                            <label class="text-light-gold/60 text-xs block mb-1">Code douanier</label>
+                            <input id="costCustomsCode" type="text" class="w-full bg-[rgba(5,20,40,0.8)] border border-gold/30 rounded-lg px-3 py-2 text-sm text-light-gold outline-none focus:border-gold/50">
+                        </div>
+                        <div>
+                            <label class="text-light-gold/60 text-xs block mb-1">Droits de douane (%)</label>
+                            <input id="costDutyRate" type="number" step="0.1" min="0" max="100" class="w-full bg-[rgba(5,20,40,0.8)] border border-gold/30 rounded-lg px-3 py-2 text-sm text-light-gold outline-none focus:border-gold/50">
+                        </div>
+                        <div>
+                            <label class="text-light-gold/60 text-xs block mb-1">TVA à l'import (%)</label>
+                            <input id="costVatRate" type="number" step="0.1" min="0" max="100" class="w-full bg-[rgba(5,20,40,0.8)] border border-gold/30 rounded-lg px-3 py-2 text-sm text-light-gold outline-none focus:border-gold/50">
+                        </div>
+                        <div>
+                            <label class="text-light-gold/60 text-xs block mb-1">GS1 France — 1<sup>re</sup> année (€ TTC)</label>
+                            <input id="costGs1Year1" type="number" step="0.01" min="0" class="w-full bg-[rgba(5,20,40,0.8)] border border-gold/30 rounded-lg px-3 py-2 text-sm text-light-gold outline-none focus:border-gold/50">
+                        </div>
+                        <div>
+                            <label class="text-light-gold/60 text-xs block mb-1">GS1 France — années suivantes (€ TTC/an)</label>
+                            <input id="costGs1Renewal" type="number" step="0.01" min="0" class="w-full bg-[rgba(5,20,40,0.8)] border border-gold/30 rounded-lg px-3 py-2 text-sm text-light-gold outline-none focus:border-gold/50">
+                        </div>
+                        <div>
+                            <label class="text-light-gold/60 text-xs block mb-1">Frais Stripe — taux (%) <span class="text-orange-400/70" id="costStripePctBadge"></span></label>
+                            <input id="costStripePct" type="number" step="0.01" min="0" max="100" class="w-full bg-[rgba(5,20,40,0.8)] border border-gold/30 rounded-lg px-3 py-2 text-sm text-light-gold outline-none focus:border-gold/50">
+                            <div class="text-light-gold/30 text-xs mt-1">Pré-rempli avec l'estimation standard Stripe France (lib/stripe-fees.js) — pas le taux réel négocié</div>
+                        </div>
+                        <div>
+                            <label class="text-light-gold/60 text-xs block mb-1">Frais Stripe — fixe (€/transaction)</label>
+                            <input id="costStripeFixed" type="number" step="0.01" min="0" class="w-full bg-[rgba(5,20,40,0.8)] border border-gold/30 rounded-lg px-3 py-2 text-sm text-light-gold outline-none focus:border-gold/50">
+                            <label class="flex items-center gap-2 mt-2 text-xs text-light-gold/50"><input id="costStripeConfirmed" type="checkbox"> Taux réel confirmé (plus une estimation)</label>
+                        </div>
+                        <div>
+                            <label class="text-light-gold/60 text-xs block mb-1">Emballage + expédition client (€/coffret) <span class="text-orange-400/70" id="costPackagingBadge"></span></label>
+                            <input id="costPackaging" type="number" step="0.01" min="0" class="w-full bg-[rgba(5,20,40,0.8)] border border-gold/30 rounded-lg px-3 py-2 text-sm text-light-gold outline-none focus:border-gold/50">
+                            <div class="text-light-gold/30 text-xs mt-1">Pré-rempli avec l'estimation RAJA/Cellpack de l'onglet Devis fournisseurs &gt; Expédition — pas un devis reçu</div>
+                            <label class="flex items-center gap-2 mt-2 text-xs text-light-gold/50"><input id="costPackagingConfirmed" type="checkbox"> Devis réel confirmé (plus une estimation)</label>
+                        </div>
+                    </div>
+
+                    <h5 class="text-gold/70 text-xs font-semibold uppercase tracking-wider mt-6 mb-2">FOB Shanghai par coffret (€)</h5>
+                    <div class="overflow-x-auto">
+                        <table class="text-sm" id="costFobTable">
+                            <thead><tr class="text-light-gold/50 text-xs"><th class="text-left pr-4 py-1">Config</th><th class="text-right px-3 py-1">1 000</th><th class="text-right px-3 py-1">2 000</th><th class="text-right px-3 py-1">3 000</th><th class="text-right px-3 py-1">5 000</th></tr></thead>
+                            <tbody id="costFobTbody"></tbody>
+                        </table>
+                    </div>
+
+                    <h5 class="text-gold/70 text-xs font-semibold uppercase tracking-wider mt-6 mb-2">Fret porte à porte, par quantité et scénario (€ total)</h5>
+                    <div class="overflow-x-auto">
+                        <table class="text-sm" id="costFreightTable">
+                            <thead><tr class="text-light-gold/50 text-xs"><th class="text-left pr-4 py-1">Quantité</th><th class="text-right px-3 py-1">Bas</th><th class="text-right px-3 py-1">Médian</th><th class="text-right px-3 py-1">Haut</th></tr></thead>
+                            <tbody id="costFreightTbody"></tbody>
+                        </table>
+                        <p class="text-light-gold/30 text-xs mt-2">Champ vide = [À COMPLÉTER], devis en attente — laisser vide plutôt qu'extrapoler.</p>
+                    </div>
+
+                    <div class="mt-5 flex items-center gap-3">
+                        <button onclick="saveCostAssumptions()" class="bg-gold/15 text-gold border border-gold/30 rounded-lg px-4 py-2 text-sm hover:bg-gold/25 transition"><i class="fas fa-save mr-1"></i>Enregistrer les hypothèses</button>
+                        <span id="costSaveMsg" class="text-xs text-gold/50"></span>
+                    </div>
+                </details>
+            </div>
+        </section>
+        </div><!-- /quotes-subtab-coutrevient -->
         </div><!-- /tab-quotes -->
 
         <!-- ══ ONGLET : JOURNAL ══ -->
@@ -6628,6 +6809,8 @@
             }
             document.getElementById('quotes-subtab-plan').classList.toggle('hidden', name !== 'plan');
             document.getElementById('quotes-subtab-devis').classList.toggle('hidden', name !== 'devis');
+            document.getElementById('quotes-subtab-coutrevient').classList.toggle('hidden', name !== 'coutrevient');
+            if (name === 'coutrevient' && !_costAssumptionsLoaded) loadCostAssumptions();
         }
 
         // ── Sous-onglets Analytiques (Trafic / Newsletter / Conversion / Quantique) ──
@@ -7002,7 +7185,7 @@
         // non retenue (choix confirmé le 14/12).
         const WHATZ_TOKEN_UNIT_USD = { 1000: 0.60, 2000: 0.58, 3000: 0.57, 5000: 0.56 };
         // Conditions du devis du 30/11 : 10 à 30 jeux de composants de remplacement offerts
-        // (pas de prix associé), test labo et marquages (code-barres/ISBN) non inclus/à la
+        // (pas de prix associé), test labo et marquages (code-barres GS1) non inclus/à la
         // charge du client — affichés en texte, pas de variable de calcul nécessaire.
 
         // ── Colisage (devis du 30/11) — boîte et packing list pour 1000 sets.
@@ -7041,10 +7224,15 @@
         const WJPC_TOKEN_MOLD_USD    = 60;
         const WJPC_SEA_USD           = { 1000: 1620, 2000: 3090, 3000: 4430, 5000: 7300 };   // 50-60 jours
         const WJPC_FAST_USD          = { 1000: 2090, 2000: 4020, 3000: 5980, 5000: 9640 };   // 40-45 jours
-        const ISBN_EUR = 45.00;
-        // Estimation du devis du 30/11/2026 — pas un devis transporteur confirmé (voir
-        // WHATZ_PACKING_1000 ci-dessus pour les chiffres à transmettre à un transitaire).
-        const FREIGHT_INTL_EUR_DEFAULT = { 1000: 1400, 2000: 2700, 3000: 3800, 5000: 6300 };
+        // L'oracle est un jeu de cartes (9504 40 00), pas un livre : pas d'ISBN, le code-barres
+        // du coffret est un GTIN GS1 France. GS1_YEAR1_EUR remplace l'ancienne ligne ISBN 45€
+        // dans les coûts fixes — voir lib/oracle-cost.js pour le détail GS1 (1re année/renouvellement).
+        const GS1_YEAR1_EUR = 268.80;
+        // 1000 : devis réel du transitaire CLL (Gaël), réponse du 16/12/2026, TTC, valable
+        // jusqu'au 31/12/2026 et actualisé à l'expédition (statut "estimé") — voir le détail
+        // dans la carte Colisage & logistique. 2000/3000/5000 : encore des estimations, pas de
+        // devis transporteur confirmé pour ces quantités.
+        const FREIGHT_INTL_EUR_DEFAULT = { 1000: 1375, 2000: 2700, 3000: 3800, 5000: 6300 };
         const DOUANE_RATE = 0.027;
         const TVA_RATE = 0.20;
         const CALC_QUANTITIES = [1000, 2000, 3000, 5000];
@@ -7086,7 +7274,7 @@
             const variableTotal = round2(fobPc * qty);
             const freight = freightOverride != null && freightOverride !== '' ? parseFloat(freightOverride) : FREIGHT_INTL_EUR_DEFAULT[qty];
             const moule = round2(WHATZ_TOOLING_USD * rate);
-            const fixedTotal = round2(ISBN_EUR + moule);
+            const fixedTotal = round2(GS1_YEAR1_EUR + moule);
             const valeurDouane = round2(variableTotal + freight);
             const droits = round2(valeurDouane * DOUANE_RATE);
             const tva = round2((valeurDouane + droits) * TVA_RATE);
@@ -7163,6 +7351,7 @@
             if (surplusEl) surplusEl.value = saved?.surplusDecision || 'a_decider';
             initWhatzInvoiceStatus();
             renderPrepressChecklist();
+            renderFreightChecklist();
             renderCostCalculator();
         }
 
@@ -7187,7 +7376,7 @@
                 <tr><td class="py-2 pr-4 text-light-gold/50">= Valeur en douane</td>${whatzRows.map(x => `<td class="py-2 pr-4 text-right">${fmtEur(x.r.valeurDouane)}</td>`).join('')}</tr>
                 <tr><td class="py-2 pr-4 text-light-gold/50">Droits de douane (2,7%)</td>${whatzRows.map(x => `<td class="py-2 pr-4 text-right">${fmtEur(x.r.droits)}</td>`).join('')}</tr>
                 <tr><td class="py-2 pr-4 text-light-gold/50">TVA import (20%, non récup.)</td>${whatzRows.map(x => `<td class="py-2 pr-4 text-right">${fmtEur(x.r.tva)}</td>`).join('')}</tr>
-                <tr><td class="py-2 pr-4 text-light-gold/50">Coûts fixes (ISBN 45€ + moule ${fmtEur(whatzRows[0].r.moule)})</td>${whatzRows.map(x => `<td class="py-2 pr-4 text-right">${fmtEur(x.r.fixedTotal)}</td>`).join('')}</tr>
+                <tr><td class="py-2 pr-4 text-light-gold/50">Coûts fixes (GS1 ${fmtEur(GS1_YEAR1_EUR)} + moule ${fmtEur(whatzRows[0].r.moule)})</td>${whatzRows.map(x => `<td class="py-2 pr-4 text-right">${fmtEur(x.r.fixedTotal)}</td>`).join('')}</tr>
                 <tr class="border-t border-gold/15"><td class="py-2 pr-4 text-gold font-semibold">TOTAL tout compris</td>${whatzRows.map(x => `<td class="py-2 pr-4 text-right text-gold font-semibold">${fmtEur(x.r.grandTotal)}</td>`).join('')}</tr>
                 <tr><td class="py-2 pr-4 text-light-gold font-semibold">Coût unitaire</td>${whatzRows.map(x => `<td class="py-2 pr-4 text-right text-light-gold font-semibold">${fmtEur(x.r.unitCost)}</td>`).join('')}</tr>
             `;
@@ -7378,6 +7567,229 @@
                     <span class="${state[t.id] ? 'line-through text-light-gold/40' : 'text-light-gold/80'}">${t.label}</span>
                 </label>`).join('')
                 + `<p class="text-light-gold/30 text-xs mt-2">${doneCount} / ${PREPRESS_TASKS.length} traité${doneCount > 1 ? 's' : ''}</p>`;
+        }
+
+        // ── Points clarifiés avec le transitaire (Gaël, CLL) — réponse du 16/12/2026 ──
+        // Coché = confirmé ; état persisté en localStorage, mêmes mécanique et limites que
+        // PREPRESS_CHECKLIST ci-dessus (pas de table dédiée). Quatre points sont déjà résolus
+        // par la réponse de Gaël ; la TVA sur le crédit d'enlèvement reste ouverte (question
+        // posée, réponse en attente) — defaultResolved distingue les deux sans attendre un
+        // clic de Rudy pour refléter l'état réel.
+        const FREIGHT_CHECKLIST_KEY = 'oradia_admin_freight_gael_v1';
+        const FREIGHT_TASKS = [
+            { id: 'fr01', label: "Livraison avec hayon : confirmée par Gaël.", defaultResolved: true },
+            { id: 'fr02', label: "Validité du devis maritime : jusqu'au 31/12/2026, actualisé à l'expédition (statut « estimé »).", defaultResolved: true },
+            { id: 'fr03', label: "Répartition TVA/HT : 20 % en sus sur handling, dédouanement, taxe TID et livraison ; fret et frais au Havre en net/net.", defaultResolved: true },
+            { id: 'fr04', label: "Avance des droits et de la TVA à l'import : CLL avance puis refacture, moyennant un « crédit d'enlèvement » de 20 €.", defaultResolved: true },
+            { id: 'fr05', label: "La TVA s'applique-t-elle aussi sur le crédit d'enlèvement (20 €) ? — question posée à Gaël, réponse en attente.", defaultResolved: false }
+        ];
+        function loadFreightChecklist() {
+            let stored = {};
+            try { const raw = localStorage.getItem(FREIGHT_CHECKLIST_KEY); stored = raw ? JSON.parse(raw) : {}; } catch (e) { /* ignore */ }
+            const state = {};
+            FREIGHT_TASKS.forEach(t => { state[t.id] = t.id in stored ? stored[t.id] : !!t.defaultResolved; });
+            return state;
+        }
+        function toggleFreightTask(id) {
+            try {
+                const state = loadFreightChecklist();
+                state[id] = !state[id];
+                localStorage.setItem(FREIGHT_CHECKLIST_KEY, JSON.stringify(state));
+            } catch (e) { /* pas bloquant */ }
+            renderFreightChecklist();
+        }
+        function renderFreightChecklist() {
+            const container = document.getElementById('freightChecklist');
+            if (!container) return;
+            const state = loadFreightChecklist();
+            const doneCount = FREIGHT_TASKS.filter(t => state[t.id]).length;
+            container.innerHTML = FREIGHT_TASKS.map(t => `
+                <label class="flex items-start gap-2 text-sm cursor-pointer ${state[t.id] ? 'opacity-50' : ''}">
+                    <input type="checkbox" ${state[t.id] ? 'checked' : ''} onchange="toggleFreightTask('${t.id}')" class="accent-gold mt-0.5">
+                    <span class="${state[t.id] ? 'line-through text-light-gold/40' : 'text-light-gold/80'}">${t.label}</span>
+                </label>`).join('')
+                + `<p class="text-light-gold/30 text-xs mt-2">${doneCount} / ${FREIGHT_TASKS.length} résolu${doneCount > 1 ? 's' : ''}</p>`;
+        }
+
+        // ── Coût de revient par coffret (config A/B/C, douane 9504 40 00, GS1) ──────────
+        // Lecture seule, alimentée par /api/admin/cost-assumptions (lib/oracle-cost.js) :
+        // le calcul ne se fait jamais ici, seulement l'affichage de ce que le serveur a
+        // déjà calculé, pour garder une seule source de vérité sur la formule.
+        let _costAssumptionsLoaded = false;
+        let _costAssumptionsData = null; // { assumptions, grid, offers }
+
+        async function loadCostAssumptions() {
+            const loading = document.getElementById('costRevientLoading');
+            const content = document.getElementById('costRevientContent');
+            try {
+                const res = await adminFetch('/api/admin/cost-assumptions');
+                const data = await res.json();
+                if (!data.success) throw new Error(data.error || 'Erreur inconnue');
+                _costAssumptionsData = data;
+                _costAssumptionsLoaded = true;
+                populateCostForm(data.assumptions);
+                renderCostBreakdown();
+                renderCostPrototype();
+                loading.classList.add('hidden');
+                content.classList.remove('hidden');
+            } catch (e) {
+                loading.textContent = 'Erreur de chargement : ' + e.message;
+            }
+        }
+
+        function populateCostForm(a) {
+            document.getElementById('costExchangeRate').value = a.exchangeRateUsdEur;
+            document.getElementById('costTooling').value = a.toolingEur;
+            document.getElementById('costCustomsCode').value = a.customsCode;
+            document.getElementById('costDutyRate').value = round2(a.dutyRate * 100);
+            document.getElementById('costVatRate').value = round2(a.importVatRate * 100);
+            document.getElementById('costGs1Year1').value = a.gs1Year1Eur;
+            document.getElementById('costGs1Renewal').value = a.gs1RenewalEur;
+            document.getElementById('costStripePct').value = a.stripeFeePct != null ? round2(a.stripeFeePct * 100) : '';
+            document.getElementById('costStripeFixed').value = a.stripeFeeFixedEur ?? '';
+            document.getElementById('costStripeConfirmed').checked = !a.stripeFeeIsEstimate;
+            document.getElementById('costPackaging').value = a.packagingShippingCostEur ?? '';
+            document.getElementById('costPackagingConfirmed').checked = !a.packagingCostIsEstimate;
+            document.getElementById('costStripePctBadge').textContent = a.stripeFeeIsEstimate ? '(estimation)' : '';
+            document.getElementById('costPackagingBadge').textContent = a.packagingCostIsEstimate ? '(estimation)' : '';
+
+            // Tableau FOB (3 configs × 4 quantités)
+            const fobBody = document.getElementById('costFobTbody');
+            fobBody.innerHTML = COST_CONFIGS.map(config => `
+                <tr>
+                    <td class="pr-4 py-1 text-light-gold/70">${config}${config === a.selectedConfig ? ' <span class="text-gold/60">(retenue)</span>' : ''}</td>
+                    ${COST_QUANTITIES.map(q => `<td class="px-3 py-1"><input type="number" step="0.01" min="0" id="costFob_${config}_${q}" value="${a.fobTableEur?.[config]?.[q] ?? ''}" class="w-20 bg-[rgba(5,20,40,0.8)] border border-gold/20 rounded px-2 py-1 text-xs text-light-gold outline-none focus:border-gold/50"></td>`).join('')}
+                </tr>`).join('');
+
+            // Tableau fret (4 quantités × 3 scénarios)
+            const freightBody = document.getElementById('costFreightTbody');
+            freightBody.innerHTML = COST_QUANTITIES.map(q => `
+                <tr>
+                    <td class="pr-4 py-1 text-light-gold/70">${q.toLocaleString('fr-FR')}</td>
+                    ${COST_FREIGHT_SCENARIOS.map(s => `<td class="px-3 py-1"><input type="number" step="1" min="0" id="costFreight_${q}_${s}" value="${a.freightEur?.[q]?.[s] ?? ''}" placeholder="À compléter" class="w-24 bg-[rgba(5,20,40,0.8)] border border-gold/20 rounded px-2 py-1 text-xs text-light-gold placeholder:text-gold/25 outline-none focus:border-gold/50"></td>`).join('')}
+                </tr>`).join('');
+
+            document.getElementById('costConfig').value = a.selectedConfig;
+        }
+
+        const COST_CONFIGS = ['A', 'B', 'C'];
+        const COST_QUANTITIES = [1000, 2000, 3000, 5000];
+        const COST_FREIGHT_SCENARIOS = ['bas', 'median', 'haut'];
+
+        function renderCostBreakdown() {
+            if (!_costAssumptionsData) return;
+            const config = document.getElementById('costConfig').value;
+            const qty = document.getElementById('costQuantity').value;
+            const scenario = document.getElementById('costFreight').value;
+            const result = _costAssumptionsData.grid?.[config]?.[qty]?.[scenario];
+            const missingEl = document.getElementById('costFreightMissing');
+            const card = document.getElementById('costBreakdownCard');
+
+            if (!result) {
+                missingEl.classList.remove('hidden');
+                document.getElementById('costFreightMissingText').textContent =
+                    `[À COMPLÉTER] Devis de fret en attente pour ${Number(qty).toLocaleString('fr-FR')} exemplaires (scénario ${scenario === 'median' ? 'médian' : scenario}) — aucune valeur n'est extrapolée.`;
+                card.classList.add('opacity-30');
+                ['Fob', 'Freight', 'Base', 'Duty', 'Vat', 'Fixed', 'Total'].forEach(k => {
+                    document.getElementById('costRow' + k).innerHTML = '<span class="text-gold/20">—</span>';
+                });
+                renderMarginTable(null);
+                return;
+            }
+            missingEl.classList.add('hidden');
+            card.classList.remove('opacity-30');
+            const fmtEur = v => `${Number(v).toFixed(2).replace('.', ',')} €`;
+            document.getElementById('costRowFob').textContent = fmtEur(result.fob);
+            document.getElementById('costRowFreight').textContent = fmtEur(result.freightUnit);
+            document.getElementById('costRowBase').textContent = fmtEur(result.base);
+            document.getElementById('costRowDuty').textContent = fmtEur(result.duty);
+            document.getElementById('costRowVat').textContent = fmtEur(result.importVat);
+            document.getElementById('costRowFixed').textContent = fmtEur(result.fixedUnit);
+            document.getElementById('costRowTotal').textContent = fmtEur(result.costPerBox);
+            renderMarginTable(result);
+        }
+
+        function renderMarginTable(costResult) {
+            const tbody = document.getElementById('costMarginTbody');
+            const fmtEur = v => v == null ? '<span class="text-gold/20">—</span>' : `${Number(v).toFixed(2).replace('.', ',')} €`;
+            const offers = _costAssumptionsData?.offers || {};
+            const a = _costAssumptionsData?.assumptions || {};
+            tbody.innerHTML = Object.values(offers).map(offer => {
+                if (!costResult) {
+                    return `<tr><td class="py-2 pr-4">${offer.label}</td><td class="py-2 pr-4 text-right">${fmtEur(offer.price.preorder)}</td><td colspan="4" class="py-2 text-right text-gold/20">—</td></tr>`;
+                }
+                const price = offer.price.preorder;
+                const stripeFeeKnown = a.stripeFeePct != null || a.stripeFeeFixedEur != null;
+                const stripeFee = stripeFeeKnown ? round2(price * (a.stripeFeePct || 0) + (a.stripeFeeFixedEur || 0)) : null;
+                const packaging = a.packagingShippingCostEur;
+                const deductions = (stripeFee || 0) + (packaging || 0);
+                const margin = round2(price - costResult.costPerBox - deductions);
+                return `<tr>
+                    <td class="py-2 pr-4">${offer.label}</td>
+                    <td class="py-2 pr-4 text-right">${fmtEur(price)}</td>
+                    <td class="py-2 pr-4 text-right">${fmtEur(costResult.costPerBox)}</td>
+                    <td class="py-2 pr-4 text-right">${fmtEur(stripeFee)}</td>
+                    <td class="py-2 pr-4 text-right">${fmtEur(packaging)}</td>
+                    <td class="py-2 text-right text-gold font-semibold">${fmtEur(margin)}</td>
+                </tr>`;
+            }).join('');
+        }
+
+        function renderCostPrototype() {
+            const p = _costAssumptionsData?.assumptions?.prototype;
+            const el = document.getElementById('costPrototypeText');
+            if (!p || !el) return;
+            el.textContent = `${p.paidEur.toFixed(2).replace('.', ',')} € payés, dont ${p.deductedIfProductionEur.toFixed(2).replace('.', ',')} € déduits du solde si la production a lieu (coût net ${p.netCostEur.toFixed(2).replace('.', ',')} €).`;
+        }
+
+        async function saveCostAssumptions() {
+            const msg = document.getElementById('costSaveMsg');
+            msg.textContent = 'Enregistrement…';
+            const g = id => { const v = document.getElementById(id).value; return v === '' ? null : parseFloat(v); };
+            const fobTableEur = {};
+            COST_CONFIGS.forEach(config => {
+                fobTableEur[config] = {};
+                COST_QUANTITIES.forEach(q => { fobTableEur[config][q] = g(`costFob_${config}_${q}`); });
+            });
+            const freightEur = {};
+            COST_QUANTITIES.forEach(q => {
+                freightEur[q] = {};
+                COST_FREIGHT_SCENARIOS.forEach(s => { freightEur[q][s] = g(`costFreight_${q}_${s}`); });
+            });
+            const patch = {
+                exchangeRateUsdEur: g('costExchangeRate'),
+                toolingEur: g('costTooling'),
+                customsCode: document.getElementById('costCustomsCode').value.trim(),
+                dutyRate: g('costDutyRate') != null ? round2(g('costDutyRate') / 100) : null,
+                importVatRate: g('costVatRate') != null ? round2(g('costVatRate') / 100) : null,
+                gs1Year1Eur: g('costGs1Year1'),
+                gs1RenewalEur: g('costGs1Renewal'),
+                stripeFeePct: g('costStripePct') != null ? round2(g('costStripePct') / 100) : null,
+                stripeFeeFixedEur: g('costStripeFixed'),
+                stripeFeeIsEstimate: !document.getElementById('costStripeConfirmed').checked,
+                packagingShippingCostEur: g('costPackaging'),
+                packagingCostIsEstimate: !document.getElementById('costPackagingConfirmed').checked,
+                selectedConfig: document.getElementById('costConfig').value,
+                fobTableEur,
+                freightEur
+            };
+            try {
+                const res = await adminFetch('/api/admin/cost-assumptions', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(patch)
+                });
+                const data = await res.json();
+                if (!data.success) throw new Error(data.error || 'Erreur inconnue');
+                _costAssumptionsData.assumptions = data.assumptions;
+                _costAssumptionsData.grid = data.grid;
+                populateCostForm(data.assumptions);
+                renderCostBreakdown();
+                renderCostPrototype();
+                msg.textContent = 'Enregistré ✓';
+                setTimeout(() => { msg.textContent = ''; }, 3000);
+            } catch (e) {
+                msg.textContent = 'Erreur : ' + e.message;
+            }
         }
 
         // ── Plan de fabrication : synthèse décisionnelle (fournisseur + emballage + rentabilité) ──
@@ -17061,7 +17473,7 @@
         const NL_BANNER_PRESETS = {
             precommande: {
                 title: 'Pré-commandez l\'Oracle Oradia',
-                desc: 'Livraison estimée mi-février 2027 · Édition limitée · à partir de 39,90 €',
+                desc: 'Livraison estimée mi-février 2027 · Édition limitée · à partir de 38 €',
                 cta_text: 'Je pré-commande',
                 cta_url: 'https://oradia.fr/precommande-oracle',
                 image: 'https://oradia.fr/images/medias/banniere-facebook.webp'

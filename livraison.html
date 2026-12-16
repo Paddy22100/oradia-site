@@ -1048,8 +1048,9 @@
             if (deliveryMethod === 'hand_delivery') {
                 return 0;
             }
-            // Livraison « offerte » en point relais dès N coffrets (0,01 € : minimum légal
-            // pour un livre, loi Darcos) — même règle que lib/shop-config.js.
+            // Livraison « offerte » en point relais dès N coffrets (0,01 € symbolique,
+            // choix commercial — l'oracle n'est pas un livre, pas de loi Darcos) — même
+            // règle que lib/shop-config.js.
             if (deliveryMethod === 'relay' && FREE_RELAY.minQty && cartQuantity() >= FREE_RELAY.minQty) {
                 return FREE_RELAY.price;
             }
