@@ -114,3 +114,40 @@ test('type inconnu ou supabase absent : aucune exception', async () => {
   await signalerIncident({ supabase: fauxSupabase(), type: 'nimporte', raison: 'x' });
   await signalerIncident({ supabase: null, type: 'panne', raison: 'x' });
 });
+
+test('Brevo en panne + Resend configuré : le mail part par Resend et Surveillance le note', async () => {
+  process.env.BREVO_API_KEY = 'test';
+  process.env.RESEND_API_KEY = 'test-resend';
+  const sb = fauxSupabase();
+  const orig = global.fetch; const appels = [];
+  global.fetch = async (url, opts) => {
+    appels.push({ url, body: JSON.parse(opts.body), headers: opts.headers });
+    if (String(url).includes('brevo')) return { ok: false, status: 503, text: async () => '' };
+    return { ok: true, status: 200, text: async () => '' };
+  };
+  try {
+    await signalerIncident({ supabase: sb, type: 'panne', raison: 'x' });
+    assert.strictEqual(appels.length, 2);
+    assert.match(appels[1].url, /api\.resend\.com/);
+    assert.deepStrictEqual(appels[1].body.to, ['contact@oradia.fr']);
+    assert.match(appels[1].body.html, /fournisseur de secours/);
+    assert.strictEqual(sb.tables.api_rate_limits.filter(r => r.bucket === 'alerte-mail-panne').length, 1);
+    assert.ok(sb.tables.system_logs.some(l => l.level === 'warning' && /Resend/.test(l.message)));
+    assert.ok(!sb.tables.system_logs.some(l => /NON envoyé/.test(l.message)));
+  } finally { global.fetch = orig; delete process.env.RESEND_API_KEY; }
+});
+
+test('Brevo ET Resend en panne : échec inscrit avec les deux raisons', async () => {
+  process.env.BREVO_API_KEY = 'test';
+  process.env.RESEND_API_KEY = 'test-resend';
+  const sb = fauxSupabase();
+  const orig = global.fetch;
+  global.fetch = async () => ({ ok: false, status: 500, text: async () => '' });
+  try {
+    await signalerIncident({ supabase: sb, type: 'panne', raison: 'x' });
+    const echec = sb.tables.system_logs.find(l => /NON envoyé/.test(l.message));
+    assert.ok(echec);
+    assert.match(echec.message, /Brevo/);
+    assert.match(echec.message, /Resend/);
+  } finally { global.fetch = orig; delete process.env.RESEND_API_KEY; }
+});
