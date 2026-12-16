@@ -2149,27 +2149,9 @@
                         <div class="text-light-gold/80" id="calcPacking1000">—</div>
                     </div>
                 </div>
-                <div class="bg-green-500/10 border border-green-400/30 rounded-xl p-4 text-xs text-light-gold/70 leading-relaxed mb-4">
-                    <p class="text-green-400/90 font-semibold mb-1"><i class="fas fa-truck mr-1"></i>Devis transitaire reçu (Gaël, CLL) — réponse du 16/12/2026</p>
+                <div class="bg-orange-500/10 border border-orange-400/30 rounded-xl p-4 text-xs text-light-gold/70 leading-relaxed">
+                    <p class="text-orange-400/90 font-semibold mb-1"><i class="fas fa-truck mr-1"></i>Devis transporteur à demander</p>
                     <p id="calcFreightQuoteNote">—</p>
-                    <table class="w-full mt-3 text-light-gold/70">
-                        <tbody>
-                            <tr><td class="py-0.5">Fret maritime (net/net)</td><td class="py-0.5 text-right">378,00 €</td></tr>
-                            <tr><td class="py-0.5">Frais au Havre (net/net)</td><td class="py-0.5 text-right">221,00 €</td></tr>
-                            <tr><td class="py-0.5">Handling (HT)</td><td class="py-0.5 text-right">90,00 €</td></tr>
-                            <tr><td class="py-0.5">Dédouanement (HT)</td><td class="py-0.5 text-right">150,00 €</td></tr>
-                            <tr><td class="py-0.5">Taxe TID (HT)</td><td class="py-0.5 text-right">25,00 €</td></tr>
-                            <tr><td class="py-0.5">Livraison avec hayon (HT)</td><td class="py-0.5 text-right">365,00 €</td></tr>
-                            <tr><td class="py-0.5">TVA 20 % (sur handling + dédouanement + TID + livraison)</td><td class="py-0.5 text-right">126,00 €</td></tr>
-                            <tr><td class="py-0.5">Crédit d'enlèvement (CLL avance les droits et la TVA à l'import, puis refacture)</td><td class="py-0.5 text-right">20,00 €</td></tr>
-                            <tr class="border-t border-green-400/20"><td class="py-1 font-semibold text-light-gold">Total transport TTC estimé</td><td class="py-1 text-right font-semibold text-light-gold">1 375,00 €</td></tr>
-                            <tr><td class="py-0.5 text-light-gold/40" colspan="2">≈ 1,38 €/coffret pour 1 000 ex. — devis maritime valable jusqu'au 31/12/2026, actualisé à l'expédition (statut « estimé »).</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-                <div class="bg-[rgba(5,20,40,0.5)] border border-gold/15 rounded-xl p-4">
-                    <p class="text-gold/70 text-xs font-semibold uppercase tracking-wider mb-2">Points clarifiés avec Gaël (CLL) — 16/12/2026</p>
-                    <div id="freightChecklist" class="space-y-2"></div>
                 </div>
             </div>
 
@@ -7228,11 +7210,9 @@
         // du coffret est un GTIN GS1 France. GS1_YEAR1_EUR remplace l'ancienne ligne ISBN 45€
         // dans les coûts fixes — voir lib/oracle-cost.js pour le détail GS1 (1re année/renouvellement).
         const GS1_YEAR1_EUR = 268.80;
-        // 1000 : devis réel du transitaire CLL (Gaël), réponse du 16/12/2026, TTC, valable
-        // jusqu'au 31/12/2026 et actualisé à l'expédition (statut "estimé") — voir le détail
-        // dans la carte Colisage & logistique. 2000/3000/5000 : encore des estimations, pas de
-        // devis transporteur confirmé pour ces quantités.
-        const FREIGHT_INTL_EUR_DEFAULT = { 1000: 1375, 2000: 2700, 3000: 3800, 5000: 6300 };
+        // Estimation du devis du 30/11/2026 — pas un devis transporteur confirmé (voir
+        // WHATZ_PACKING_1000 ci-dessus pour les chiffres à transmettre à un transitaire).
+        const FREIGHT_INTL_EUR_DEFAULT = { 1000: 1400, 2000: 2700, 3000: 3800, 5000: 6300 };
         const DOUANE_RATE = 0.027;
         const TVA_RATE = 0.20;
         const CALC_QUANTITIES = [1000, 2000, 3000, 5000];
@@ -7351,7 +7331,6 @@
             if (surplusEl) surplusEl.value = saved?.surplusDecision || 'a_decider';
             initWhatzInvoiceStatus();
             renderPrepressChecklist();
-            renderFreightChecklist();
             renderCostCalculator();
         }
 
@@ -7569,47 +7548,6 @@
                 + `<p class="text-light-gold/30 text-xs mt-2">${doneCount} / ${PREPRESS_TASKS.length} traité${doneCount > 1 ? 's' : ''}</p>`;
         }
 
-        // ── Points clarifiés avec le transitaire (Gaël, CLL) — réponse du 16/12/2026 ──
-        // Coché = confirmé ; état persisté en localStorage, mêmes mécanique et limites que
-        // PREPRESS_CHECKLIST ci-dessus (pas de table dédiée). Quatre points sont déjà résolus
-        // par la réponse de Gaël ; la TVA sur le crédit d'enlèvement reste ouverte (question
-        // posée, réponse en attente) — defaultResolved distingue les deux sans attendre un
-        // clic de Rudy pour refléter l'état réel.
-        const FREIGHT_CHECKLIST_KEY = 'oradia_admin_freight_gael_v1';
-        const FREIGHT_TASKS = [
-            { id: 'fr01', label: "Livraison avec hayon : confirmée par Gaël.", defaultResolved: true },
-            { id: 'fr02', label: "Validité du devis maritime : jusqu'au 31/12/2026, actualisé à l'expédition (statut « estimé »).", defaultResolved: true },
-            { id: 'fr03', label: "Répartition TVA/HT : 20 % en sus sur handling, dédouanement, taxe TID et livraison ; fret et frais au Havre en net/net.", defaultResolved: true },
-            { id: 'fr04', label: "Avance des droits et de la TVA à l'import : CLL avance puis refacture, moyennant un « crédit d'enlèvement » de 20 €.", defaultResolved: true },
-            { id: 'fr05', label: "La TVA s'applique-t-elle aussi sur le crédit d'enlèvement (20 €) ? — question posée à Gaël, réponse en attente.", defaultResolved: false }
-        ];
-        function loadFreightChecklist() {
-            let stored = {};
-            try { const raw = localStorage.getItem(FREIGHT_CHECKLIST_KEY); stored = raw ? JSON.parse(raw) : {}; } catch (e) { /* ignore */ }
-            const state = {};
-            FREIGHT_TASKS.forEach(t => { state[t.id] = t.id in stored ? stored[t.id] : !!t.defaultResolved; });
-            return state;
-        }
-        function toggleFreightTask(id) {
-            try {
-                const state = loadFreightChecklist();
-                state[id] = !state[id];
-                localStorage.setItem(FREIGHT_CHECKLIST_KEY, JSON.stringify(state));
-            } catch (e) { /* pas bloquant */ }
-            renderFreightChecklist();
-        }
-        function renderFreightChecklist() {
-            const container = document.getElementById('freightChecklist');
-            if (!container) return;
-            const state = loadFreightChecklist();
-            const doneCount = FREIGHT_TASKS.filter(t => state[t.id]).length;
-            container.innerHTML = FREIGHT_TASKS.map(t => `
-                <label class="flex items-start gap-2 text-sm cursor-pointer ${state[t.id] ? 'opacity-50' : ''}">
-                    <input type="checkbox" ${state[t.id] ? 'checked' : ''} onchange="toggleFreightTask('${t.id}')" class="accent-gold mt-0.5">
-                    <span class="${state[t.id] ? 'line-through text-light-gold/40' : 'text-light-gold/80'}">${t.label}</span>
-                </label>`).join('')
-                + `<p class="text-light-gold/30 text-xs mt-2">${doneCount} / ${FREIGHT_TASKS.length} résolu${doneCount > 1 ? 's' : ''}</p>`;
-        }
 
         // ── Coût de revient par coffret (config A/B/C, douane 9504 40 00, GS1) ──────────
         // Lecture seule, alimentée par /api/admin/cost-assumptions (lib/oracle-cost.js) :
