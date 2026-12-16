@@ -2630,6 +2630,21 @@ async function handleData(req, res) {
         return res.status(200).json({ success: true });
       }
 
+      // ── Solde bancaire (onglet Comptabilité), app_settings clé bank_balance ──
+      // Saisi à la main depuis le relevé en ligne : montant en euros, date du relevé, note facultative.
+      if (action === 'save-bank-balance') {
+        verifyAdminAuth(req);
+        const montant = Number(String(body.montant ?? '').replace(',', '.').replace(/\s/g, ''));
+        const date = String(body.date || '').slice(0, 10);
+        if (!Number.isFinite(montant) || Math.abs(montant) > 1e9) return res.status(400).json({ error: 'Montant invalide' });
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) return res.status(400).json({ error: 'Date invalide' });
+        const value = { montant: Math.round(montant * 100) / 100, date, note: String(body.note || '').trim().slice(0, 200) };
+        const { error } = await supabase.from('app_settings')
+          .upsert({ key: 'bank_balance', value, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+        if (error) throw error;
+        return res.status(200).json({ success: true, data: value });
+      }
+
       // ── Grille tarifaire revendeurs (ligne unique, id=1) ──
       if (action === 'save-reseller-pricing') {
         const { prixPublic, remise3exPct, remise10exPct, commissionDepotPct } = body;
@@ -4407,6 +4422,14 @@ async function handleData(req, res) {
       const { data, error } = await supabase.from('app_settings').select('value').eq('key', 'company_info').maybeSingle();
       if (error) throw error;
       return res.status(200).json({ success: true, data: { ...DEFAULTS, ...(data?.value || {}) } });
+    }
+
+    // ── Section bank-balance : dernier solde bancaire saisi (app_settings clé bank_balance) ──
+    if (section === 'bank-balance') {
+      verifyAdminAuth(req);
+      const { data, error } = await supabase.from('app_settings').select('value, updated_at').eq('key', 'bank_balance').maybeSingle();
+      if (error) throw error;
+      return res.status(200).json({ success: true, data: data?.value || null, updated_at: data?.updated_at || null });
     }
 
     // ── Section reseller-pricing : grille tarifaire revendeurs (ligne unique) ──
